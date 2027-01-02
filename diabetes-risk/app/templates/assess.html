@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}New assessment — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="eyebrow">Assessment</span>
+  <h1>Diabetes risk assessment</h1>
+  <p>Answer a few questions about yourself and your measurements. The form adapts to the pathway that is safe and valid for you, and validates every value before running any model.</p>
+</div>
+
+{% if top_error %}
+<div class="alert alert-error mb-2" role="alert">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="flex:0 0 auto;margin-top:1px" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16v.4"/></svg>
+  <div>
+    <strong>{{ top_error }}</strong>
+    {% if errors %}
+    <ul style="margin:.35rem 0 0;padding-left:1.1rem">
+      {% for field, message in errors.items() %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<form id="assessment-form" method="post" action="{{ url_for('predict') }}" novalidate data-assess-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <div class="card card-lg mb-2">
+    <h2>1. About you</h2>
+    <p class="small muted mb-2">This decides which pathway and model are used. It is never shared and is stored only in your local browser history.</p>
+
+    <div class="form-grid">
+      <fieldset>
+        <legend class="label" style="font-weight:650;font-size:.9rem;margin-bottom:.35rem">Sex <span class="req">*</span></legend>
+        <div class="segmented" role="radiogroup" aria-label="Sex">
+          <div class="seg-option">
+            <input type="radio" id="gender-female" name="gender" value="female" {{ 'checked' if selected_gender != 'male' else '' }} required>
+            <label for="gender-female">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="5"/><path d="M12 13.5V22M8.5 18.5h7"/></svg>
+              Female
+            </label>
+          </div>
+          <div class="seg-option">
+            <input type="radio" id="gender-male" name="gender" value="male" {{ 'checked' if selected_gender == 'male' else '' }} required>
+            <label for="gender-male">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="13.5" r="5.5"/><path d="M15 9l5.5-5.5M15 3.5h5.5V9"/></svg>
+              Male
+            </label>
+          </div>
+        </div>
+        {% if errors.get('gender') %}<p class="field-error">{{ errors.get('gender') }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset id="pregnancy-question">
+        <legend class="label" style="font-weight:650;font-size:.9rem;margin-bottom:.35rem">Are you currently pregnant? <span class="req">*</span> <span class="small muted" style="font-weight:500">(applies to female users)</span></legend>
+        <div class="segmented" role="radiogroup" aria-label="Currently pregnant">
+          <div class="seg-option">
+            <input type="radio" id="pregnant-no" name="pregnant" value="no" {{ 'checked' if selected_pregnant != 'yes' else '' }}>
+            <label for="pregnant-no">No</label>
+          </div>
+          <div class="seg-option">
+            <input type="radio" id="pregnant-yes" name="pregnant" value="yes" {{ 'checked' if selected_pregnant == 'yes' else '' }}>
+            <label for="pregnant-yes">Yes</label>
+          </div>
+        </div>
+        {% if errors.get('pregnant') %}<p class="field-error">{{ errors.get('pregnant') }}</p>{% endif %}
+      </fieldset>
+    </div>
+  </div>
+
+  {# ===================== Pima panel (female, not pregnant) ===================== #}
+  <div id="panel-pima" class="pathway-panel" data-pathway="pima">
+    <div class="pathway-banner banner-pima">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/></svg>
+      <div>
+        <strong>Female · not pregnant → Pima adult-female model.</strong>
+        This model was trained on the Pima Indians Diabetes dataset: adult women aged 21+ of Pima Indian heritage.
+        It is <strong>not</strong> valid for men or for assessing gestational diabetes during pregnancy.
+        Two fields (triceps skinfold and 2-hour serum insulin) are optional — leave them blank if you do not have the value.
+      </div>
+    </div>
+    <div class="card card-lg">
+      <h2>2. Your measurements</h2>
+      <p class="small muted mb-2">Use the units shown. Values are checked for plausible ranges before the model runs.</p>
+      <div class="form-grid form-grid-3">
+        {% for field in pima_fields %}
+          {% set meta = pima_meta[field] %}
+          {% set val = form.get(field, '') if form else '' %}
+          <div class="field">
+            <label for="pima-{{ field }}">{{ meta.label }} {% if meta.required %}<span class="req" aria-hidden="true">*</span>{% endif %}</label>
+            <div class="input-wrap{% if meta.unit %} has-suffix{% endif %}">
+              <input class="input{{ ' has-error' if errors.get(field) }}" type="number" inputmode="decimal"
+                     id="pima-{{ field }}" name="{{ field }}" value="{{ val }}"
+                     min="{{ meta.min }}" max="{{ meta.max }}" step="{{ meta.step }}"
+                     placeholder="{{ meta.placeholder }}" {% if meta.required %}required{% endif %}
+                     data-pima-input
+                     aria-describedby="help-pima-{{ field }}{% if errors.get(field) %} error-pima-{{ field }}{% endif %}"
+                     {% if errors.get(field) %}aria-invalid="true"{% endif %}>
+              {% if meta.unit %}<span class="suffix">{{ meta.unit }}</span>{% endif %}
+            </div>
+            <p class="help" id="help-pima-{{ field }}">{{ meta.help }} Range {{ meta.min }}–{{ meta.max }}.</p>
+            {% if errors.get(field) %}<p class="field-error" id="error-pima-{{ field }}">{{ errors.get(field) }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ===================== NHANES panel (male) ===================== #}
+  <div id="panel-nhanes" class="pathway-panel" data-pathway="nhanes">
+    <div class="pathway-banner banner-nhanes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v.5M12 11v5"/></svg>
+      <div>
+        <strong>Male → NHANES mixed-sex model.</strong>
+        Trained on {{ 4695 }} non-pregnant US adults aged 20–80 (NHANES 2015–2018). Five measurements are needed; your sex is set to male automatically as part of the model input.
+        The Pima dataset contains only women, so the Pima model is never applied to men.
+      </div>
+    </div>
+    <div class="card card-lg">
+      <h2>2. Your measurements</h2>
+      <p class="small muted mb-2">Use the units shown. Fasting plasma glucose is a laboratory test taken after at least 8 hours without eating.</p>
+      <div class="form-grid">
+        {% for field in nhanes_fields %}
+          {% set meta = nhanes_meta[field] %}
+          {% set val = form.get(field, '') if form else '' %}
+          <div class="field">
+            <label for="nhanes-{{ field }}">{{ meta.label }} <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap has-suffix">
+              <input class="input{{ ' has-error' if errors.get(field) }}" type="number" inputmode="decimal"
+                     id="nhanes-{{ field }}" name="{{ field }}" value="{{ val }}"
+                     min="{{ meta.min }}" max="{{ meta.max }}" step="{{ meta.step }}"
+                     placeholder="{{ meta.placeholder }}" required
+                     data-nhanes-input
+                     aria-describedby="help-nhanes-{{ field }}{% if errors.get(field) %} error-nhanes-{{ field }}{% endif %}"
+                     {% if errors.get(field) %}aria-invalid="true"{% endif %}>
+              <span class="suffix">{{ meta.unit }}</span>
+            </div>
+            <p class="help" id="help-nhanes-{{ field }}">{{ meta.help }} Range {{ meta.min }}–{{ meta.max }}.</p>
+            {% if errors.get(field) %}<p class="field-error" id="error-nhanes-{{ field }}">{{ errors.get(field) }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ===================== Pregnancy panel ===================== #}
+  <div id="panel-pregnancy" class="pathway-panel" data-pathway="pregnancy">
+    <div class="pathway-banner banner-pregnancy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.6-7-10a4.5 4.5 0 0 1 7-3.7A4.5 4.5 0 0 1 19 11c0 5.4-7 10-7 10z"/></svg>
+      <div>
+        <strong>Pregnant → safety pathway (no machine-learning prediction).</strong>
+        Neither model is appropriate during pregnancy: the Pima data are not a gestational-diabetes dataset, and the NHANES model was trained on non-pregnant adults.
+        Instead, you will receive risk-factor awareness, ADA screening information, pregnancy-safe education and urgent warning signs. <strong>No diagnosis of gestational diabetes is made.</strong>
+      </div>
+    </div>
+    <div class="card card-lg">
+      <h2>2. About your pregnancy</h2>
+      <p class="small muted mb-2">These questions help us show which recognised risk factors apply to you. They do not diagnose gestational diabetes.</p>
+      <div class="form-grid">
+        {% for field in pregnancy_fields %}
+          {% set meta = pregnancy_meta[field] %}
+          {% set val = form.get(field, '') if form else '' %}
+          {% if meta.choices %}
+          <div class="field">
+            <label for="preg-{{ field }}">{{ meta.label }} <span class="req" aria-hidden="true">*</span></label>
+            <select class="input{{ ' has-error' if errors.get(field) }}" id="preg-{{ field }}" name="{{ field }}" required
+                    data-pregnancy-input aria-describedby="help-preg-{{ field }}{% if errors.get(field) %} error-preg-{{ field }}{% endif %}"
+                    {% if errors.get(field) %}aria-invalid="true"{% endif %}>
+              <option value="">Please choose…</option>
+              {% for value, text in meta.choices %}
+                <option value="{{ value }}" {{ 'selected' if val == value else '' }}>{{ text }}</option>
+              {% endfor %}
+            </select>
+            <p class="help" id="help-preg-{{ field }}">{{ meta.help }}</p>
+            {% if errors.get(field) %}<p class="field-error" id="error-preg-{{ field }}">{{ errors.get(field) }}</p>{% endif %}
+          </div>
+          {% else %}
+          <div class="field">
+            <label for="preg-{{ field }}">{{ meta.label }} <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap{% if meta.unit %} has-suffix{% endif %}">
+              <input class="input{{ ' has-error' if errors.get(field) }}" type="number" inputmode="decimal"
+                     id="preg-{{ field }}" name="{{ field }}" value="{{ val }}"
+                     min="{{ meta.min }}" max="{{ meta.max }}" step="{{ meta.step }}"
+                     placeholder="{{ meta.placeholder }}" required data-pregnancy-input
+                     aria-describedby="help-preg-{{ field }}{% if errors.get(field) %} error-preg-{{ field }}{% endif %}"
+                     {% if errors.get(field) %}aria-invalid="true"{% endif %}>
+              {% if meta.unit %}<span class="suffix">{{ meta.unit }}</span>{% endif %}
+            </div>
+            <p class="help" id="help-preg-{{ field }}">{{ meta.help }} Range {{ meta.min }}–{{ meta.max }}.</p>
+            {% if errors.get(field) %}<p class="field-error" id="error-preg-{{ field }}">{{ errors.get(field) }}</p>{% endif %}
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="alert alert-warn mt-2" style="margin-bottom:0">
+        <div><strong>During pregnancy:</strong> do not try to lose weight, restrict calories, fast or skip meals, and do not start, stop or change any medicine or supplement based on this tool. Always discuss screening with your obstetrician or midwife.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mt-2">
+    <div class="form-actions" style="margin-top:0">
+      <div>
+        <button class="btn btn-primary btn-lg" type="submit" id="submit-btn" data-submit-btn>
+          <span class="btn-label" style="display:inline-flex;align-items:center;gap:.45rem">
+            Get my assessment
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </button>
+        <span class="loading-note" id="loading-note" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span> Analysing your inputs and computing explanations…
+        </span>
+      </div>
+      <p class="form-note">
+        By continuing you agree this educational tool does not replace professional medical advice.
+        Your answers are stored only in this browser's private local history and can be deleted at any time.
+      </p>
+    </div>
+  </div>
+</form>
+{% endblock %}

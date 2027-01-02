@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}Model performance — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="eyebrow">Model performance</span>
+  <h1>Model comparison &amp; evaluation</h1>
+  <p>All numbers below are produced by <span class="mono">train.py</span> from the actual training run. Hyper-parameters were tuned with stratified cross-validation on the training split only; the held-out test split was evaluated once for the selected model. 12 algorithms were compared on each dataset: Logistic Regression, Random Forest, Extra Trees, SVM (RBF), AdaBoost, Gradient Boosting, HistGradientBoosting, XGBoost, LightGBM, CatBoost, Explainable Boosting Machine, and a soft-voting ensemble of the three best individual models.</p>
+</div>
+
+{% if metrics_meta.selection_rule %}
+<div class="grid grid-3 mb-2">
+  <div class="card">
+    <h3>Selection rule</h3>
+    <p class="small muted mb-0">{{ metrics_meta.selection_rule }}</p>
+  </div>
+  <div class="card">
+    <h3>Calibration &amp; threshold</h3>
+    <p class="small muted mb-0">{{ metrics_meta.calibration_rule }}. Decision threshold: Youden's J on out-of-fold training predictions (not on test data).</p>
+  </div>
+  <div class="card">
+    <h3>Risk bands</h3>
+    <p class="small muted mb-0">{{ metrics_meta.risk_bands }} Generated {{ metrics_meta.generated_at_utc|dt }}.</p>
+  </div>
+</div>
+{% endif %}
+
+{% if not panels %}
+<div class="alert alert-warn">
+  <div><strong>No metrics found.</strong> Run <span class="mono">python train.py</span> to train and evaluate the models.</div>
+</div>
+{% endif %}
+
+{% for panel in panels %}
+{% set m = panel.metrics %}
+{% set tm = m.test_metrics %}
+{% set om = m.oof_metrics %}
+{% set dm = m.test_metrics_at_default_0_5 %}
+<section class="mb-3" aria-labelledby="perf-{{ panel.key }}-title">
+  <div class="row row-between mb-2">
+    <div>
+      <h2 id="perf-{{ panel.key }}-title" class="mb-0">{{ m.display_name }}</h2>
+      <p class="muted mb-0">Selected algorithm: <strong>{{ m.model_name }}</strong> · {{ m.n_features }} features · {{ m.train_size }} training / {{ m.test_size }} held-out test adults · calibration: {{ m.calibration_method }} · threshold {{ m.threshold|num(4) }}</p>
+    </div>
+    <span class="pill pill-primary">Test ROC-AUC {{ tm.roc_auc|num(3) }}</span>
+  </div>
+
+  <div class="grid grid-4 mb-2" style="gap:.75rem">
+    <div class="stat stat-blue"><div class="stat-label">Test ROC-AUC</div><div class="stat-value">{{ tm.roc_auc|num(3) }}</div><div class="stat-note">Discrimination across all thresholds</div></div>
+    <div class="stat stat-blue"><div class="stat-label">Test PR-AUC</div><div class="stat-value">{{ tm.pr_auc|num(3) }}</div><div class="stat-note">Precision-recall AUC (prevalence {{ tm.prevalence|pct(1) }}%)</div></div>
+    <div class="stat stat-teal"><div class="stat-label">Sensitivity / recall</div><div class="stat-value">{{ tm.sensitivity|num(3) }}</div><div class="stat-note">{{ tm.tp }} of {{ tm.tp + tm.fn }} true diabetes cases detected</div></div>
+    <div class="stat stat-teal"><div class="stat-label">Specificity</div><div class="stat-value">{{ tm.specificity|num(3) }}</div><div class="stat-note">{{ tm.tn }} of {{ tm.tn + tm.fp }} non-cases correctly cleared</div></div>
+    <div class="stat stat-amber"><div class="stat-label">Precision (PPV)</div><div class="stat-value">{{ tm.precision|num(3) }}</div><div class="stat-note">{{ tm.fp }} false positives at this threshold</div></div>
+    <div class="stat stat-amber"><div class="stat-label">F1 score</div><div class="stat-value">{{ tm.f1_score|num(3) }}</div><div class="stat-note">Harmonic mean of precision and recall</div></div>
+    <div class="stat stat-amber"><div class="stat-label">Accuracy</div><div class="stat-value">{{ tm.accuracy|num(3) }}</div><div class="stat-note">Balanced accuracy {{ tm.balanced_accuracy|num(3) }}</div></div>
+    <div class="stat stat-red"><div class="stat-label">Brier score</div><div class="stat-value">{{ tm.brier_score|num(4) }}</div><div class="stat-note">Calibration + refinement; lower is better</div></div>
+  </div>
+
+  <div class="card mb-2">
+    <div class="card-head">
+      <div>
+        <h3 class="mb-0">Cross-validated comparison — 12 algorithms</h3>
+        <p class="card-sub">Mean out-of-fold ROC-AUC and PR-AUC on the training split during stratified 5-fold cross-validation. Higher is better. The selected algorithm is highlighted in green in the table.</p>
+      </div>
+    </div>
+    <div class="chart-box" style="min-height:360px">
+      <canvas id="perf-chart-{{ panel.key }}" width="900" height="380" role="img" aria-label="Bar chart comparing cross-validated ROC-AUC and PR-AUC of the 12 candidate algorithms for {{ m.display_name }}"></canvas>
+    </div>
+    <script type="application/json" id="perf-chart-data-{{ panel.key }}">{{ panel.chart|tojson }}</script>
+    <div class="table-wrap mt-2">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Algorithm</th>
+            <th class="num">CV ROC-AUC</th>
+            <th class="num">CV std</th>
+            <th class="num">CV PR-AUC</th>
+            <th class="num">OOF recall</th>
+            <th class="num">OOF specificity</th>
+            <th class="num">OOF precision</th>
+            <th class="num">OOF F1</th>
+            <th class="num">OOF Brier</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in m.results %}
+          <tr class="{{ 'selected-row' if r.selected }}">
+            <td class="strong">{{ r.model }}</td>
+            <td class="num">{{ r.cv_roc_auc|num(4) }}</td>
+            <td class="num">{{ r.search_best_std|num(4) if r.search_best_std is defined and r.search_best_std is not none else '—' }}</td>
+            <td class="num">{{ r.cv_pr_auc|num(4) }}</td>
+            <td class="num">{{ r.oof_recall|num(3) }}</td>
+            <td class="num">{{ r.oof_specificity|num(3) }}</td>
+            <td class="num">{{ r.oof_precision|num(3) }}</td>
+            <td class="num">{{ r.oof_f1|num(3) }}</td>
+            <td class="num">{{ r.oof_brier|num(4) }}</td>
+            <td>{% if r.selected %}<span class="pill pill-low">Selected</span>{% else %}<span class="pill pill-neutral">Compared</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">
+      OOF = out-of-fold training predictions using the tuned estimator, with the threshold chosen by Youden's J. CV std is the standard deviation of ROC-AUC across the five folds for the best hyper-parameter setting (not applicable to the ensemble, which has no tuned hyper-parameters of its own). The soft-voting ensemble combines the three best individual algorithms ({{ m.results|selectattr('model', 'equalto', 'Soft Voting Ensemble')|map(attribute='best_params.members')|first|default([])|join(', ') }}).
+    </p>
+    <details class="fold mt-2">
+      <summary>Show tuned hyper-parameters for every algorithm</summary>
+      {% for r in m.results %}
+      <p class="small mb-1"><strong>{{ r.model }}</strong> <span class="mono">{{ r.best_params|tojson }}</span></p>
+      {% endfor %}
+      <p class="small muted mb-0">Tuning used RandomizedSearchCV with 5-fold StratifiedKFold on the training split (scoring: ROC-AUC); all preprocessing steps were fitted inside each fold.</p>
+    </details>
+  </div>
+
+  <div class="figure-grid mb-2">
+    <figure class="figure card" style="padding:1rem">
+      <img src="{{ url_for('static', filename=m.figures.roc) }}" alt="ROC curve on the held-out test set for {{ m.display_name }}" loading="lazy">
+      <figcaption>ROC curve on the untouched test set (AUC {{ tm.roc_auc|num(3) }}).</figcaption>
+    </figure>
+    <figure class="figure card" style="padding:1rem">
+      <img src="{{ url_for('static', filename=m.figures.pr) }}" alt="Precision-recall curve on the held-out test set for {{ m.display_name }}" loading="lazy">
+      <figcaption>Precision-recall curve on the test set (PR-AUC {{ tm.pr_auc|num(3) }}; dashed line = prevalence {{ tm.prevalence|num(3) }}).</figcaption>
+    </figure>
+    <figure class="figure card" style="padding:1rem">
+      <img src="{{ url_for('static', filename=m.figures.calibration) }}" alt="Calibration curve on the held-out test set for {{ m.display_name }}" loading="lazy">
+      <figcaption>Reliability diagram (5 quantile bins, test set). Points near the diagonal indicate probabilities close to observed outcome frequencies. Brier {{ test_cal_brier|default(tm.brier_score)|num(4) }}, ECE {{ m.test_calibration.expected_calibration_error|num(4) }}, calibration slope {{ m.test_calibration.calibration_slope|default('—') }}, intercept {{ m.test_calibration.calibration_intercept_logit|default('—') }}.</figcaption>
+    </figure>
+    <figure class="figure card" style="padding:1rem">
+      <img src="{{ url_for('static', filename=m.figures.confusion) }}" alt="Confusion matrix on the held-out test set for {{ m.display_name }}" loading="lazy">
+      <figcaption>Confusion matrix on the test set at the tuned threshold {{ tm.threshold|num(3) }}. Rows = actual label, columns = predicted label.</figcaption>
+    </figure>
+  </div>
+
+  <div class="grid grid-2 mb-2">
+    <div class="card">
+      <h3>Confusion matrix &amp; derived rates</h3>
+      <p class="small muted">Counts on the untouched test set (n = {{ tm.n }}, {{ tm.positives }} positive cases, prevalence {{ tm.prevalence|pct(1) }}%).</p>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th></th><th class="num">Predicted: no diabetes label</th><th class="num">Predicted: diabetes label</th></tr></thead>
+          <tbody>
+            <tr><td class="strong">Actual: no (0)</td><td class="num">TN = {{ tm.tn }}</td><td class="num">FP = {{ tm.fp }}</td></tr>
+            <tr><td class="strong">Actual: yes (1)</td><td class="num">FN = {{ tm.fn }}</td><td class="num">TP = {{ tm.tp }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <dl class="kv kv-sm mt-2">
+        <dt>False-negative rate (missed cases)</dt><dd>{{ tm.fnr|num(3) }}</dd>
+        <dt>False-positive rate</dt><dd>{{ tm.fpr|num(3) }}</dd>
+        <dt>Negative predictive value</dt><dd>{{ tm.npv|num(3) }}</dd>
+        <dt>Predicted-positive rate</dt><dd>{{ tm.predicted_positive_rate|num(3) }}</dd>
+        <dt>Log loss (test)</dt><dd>{{ tm.log_loss|num(4) }}</dd>
+        <dt>OOF log loss (train CV)</dt><dd>{{ om.log_loss|num(4) }}</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Calibration choice &amp; threshold sensitivity</h3>
+      <p class="small muted">Calibration was compared on out-of-fold training predictions (lower Brier is better). The threshold was fixed before touching the test set.</p>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Calibration</th><th class="num">OOF Brier</th><th class="num">OOF log loss</th><th class="num">OOF ROC-AUC</th><th class="num">OOF PR-AUC</th></tr></thead>
+          <tbody>
+            {% for method, cm in m.calibration_comparison.items() %}
+            <tr class="{{ 'selected-row' if method == m.calibration_method }}">
+              <td class="strong">{{ method }}</td>
+              <td class="num">{{ cm.brier|num(4) }}</td>
+              <td class="num">{{ cm.log_loss|num(4) }}</td>
+              <td class="num">{{ cm.roc_auc|num(4) }}</td>
+              <td class="num">{{ cm.pr_auc|num(4) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-wrap mt-2">
+        <table class="data">
+          <thead><tr><th>Test metric</th><th class="num">Tuned threshold ({{ tm.threshold|num(3) }})</th><th class="num">Default 0.50</th></tr></thead>
+          <tbody>
+            <tr><td>Recall / sensitivity</td><td class="num">{{ tm.recall|num(3) }}</td><td class="num">{{ dm.recall|num(3) }}</td></tr>
+            <tr><td>Specificity</td><td class="num">{{ tm.specificity|num(3) }}</td><td class="num">{{ dm.specificity|num(3) }}</td></tr>
+            <tr><td>Precision</td><td class="num">{{ tm.precision|num(3) }}</td><td class="num">{{ dm.precision|num(3) }}</td></tr>
+            <tr><td>F1 score</td><td class="num">{{ tm.f1_score|num(3) }}</td><td class="num">{{ dm.f1_score|num(3) }}</td></tr>
+            <tr><td>Accuracy</td><td class="num">{{ tm.accuracy|num(3) }}</td><td class="num">{{ dm.accuracy|num(3) }}</td></tr>
+            <tr><td>Predicted-positive rate</td><td class="num">{{ tm.predicted_positive_rate|num(3) }}</td><td class="num">{{ dm.predicted_positive_rate|num(3) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">Moving the threshold trades sensitivity (fewer missed cases) against specificity (fewer false alarms). Youden's J balances both equally; in a clinical programme the choice should follow local priorities and be externally validated.</p>
+    </div>
+  </div>
+
+  {% if m.subgroups %}
+  {% set sg = m.subgroups %}
+  <div class="card mb-2">
+    <div class="card-head">
+      <div>
+        <h3 class="mb-0">Subgroup performance &amp; fairness — male vs female (test set)</h3>
+        <p class="card-sub">Sex is a feature in the NHANES model, so performance is reported separately for men and women. Gaps are female minus male; bootstrap 95% percentile intervals use {{ sg.fairness.bootstrap_samples_used }} resamples (seed 42).</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Group</th><th class="num">n</th><th class="num">Cases</th><th class="num">Prevalence</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th>
+            <th class="num">Sensitivity</th><th class="num">Specificity</th><th class="num">FNR</th><th class="num">FPR</th><th class="num">Precision</th><th class="num">Brier</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for gname, gm in sg.groups.items() %}
+          <tr>
+            <td class="strong">{{ gname }}</td>
+            <td class="num">{{ gm.n }}</td>
+            <td class="num">{{ gm.positives }}</td>
+            <td class="num">{{ gm.prevalence|num(3) }}</td>
+            <td class="num">{{ gm.roc_auc|num(3) }}</td>
+            <td class="num">{{ gm.pr_auc|num(3) }}</td>
+            <td class="num">{{ gm.sensitivity|num(3) }}</td>
+            <td class="num">{{ gm.specificity|num(3) }}</td>
+            <td class="num">{{ gm.fnr|num(3) }}</td>
+            <td class="num">{{ gm.fpr|num(3) }}</td>
+            <td class="num">{{ gm.precision|num(3) }}</td>
+            <td class="num">{{ gm.brier_score|num(4) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap mt-2">
+      <table class="data">
+        <thead><tr><th>Fairness gap (Female − Male)</th><th class="num">Point estimate</th><th class="num">Bootstrap 95% CI</th><th>Interpretation</th></tr></thead>
+        <tbody>
+          {% set f = sg.fairness %}
+          <tr>
+            <td class="strong">False-negative-rate gap</td>
+            <td class="num">{{ f.fnr_gap|num(3) if f.fnr_gap is not none else '—' }}</td>
+            <td class="num">{{ ('[%s, %s]'|format(f.fnr_gap_ci95[0]|num(3), f.fnr_gap_ci95[1]|num(3))) if f.fnr_gap_ci95 else '—' }}</td>
+            <td>Positive value means women are more often missed by the model at this threshold.</td>
+          </tr>
+          <tr>
+            <td class="strong">False-positive-rate gap</td>
+            <td class="num">{{ f.fpr_gap|num(3) if f.fpr_gap is not none else '—' }}</td>
+            <td class="num">{{ ('[%s, %s]'|format(f.fpr_gap_ci95[0]|num(3), f.fpr_gap_ci95[1]|num(3))) if f.fpr_gap_ci95 else '—' }}</td>
+            <td>Positive value means women receive more false alarms at this threshold.</td>
+          </tr>
+          <tr>
+            <td class="strong">Equalized-odds gap (max of |FNR gap|, |FPR gap|)</td>
+            <td class="num">{{ f.equalized_odds_gap|num(3) if f.equalized_odds_gap is not none else '—' }}</td>
+            <td class="num">—</td>
+            <td>Summary measure of disparity in error rates between groups; lower is better.</td>
+          </tr>
+          <tr>
+            <td class="strong">Demographic parity difference (|predicted positive rate gap|)</td>
+            <td class="num">{{ (f.demographic_parity_difference|abs)|num(3) if f.demographic_parity_difference is not none else '—' }}</td>
+            <td class="num">—</td>
+            <td>Difference in how often the model predicts the positive label for each group.</td>
+          </tr>
+          <tr>
+            <td class="strong">ROC-AUC gap</td>
+            <td class="num">{{ f.auc_gap|num(3) if f.auc_gap is not none else '—' }}</td>
+            <td class="num">{{ ('[%s, %s]'|format(f.auc_gap_ci95[0]|num(3), f.auc_gap_ci95[1]|num(3))) if f.auc_gap_ci95 else '—' }}</td>
+            <td>Difference in ranking ability between groups.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="table-note" style="margin-top:.6rem">
+      {% for note in sg.fairness.notes %}<li>{{ note }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Model card — supported population &amp; label</h3>
+      <dl class="kv kv-sm">
+        <dt>Supported population</dt><dd>{{ m.population }}</dd>
+        <dt>Label definition</dt><dd>{{ m.label_description }}</dd>
+        <dt>Features ({{ m.n_features }})</dt><dd class="mono">{{ m.features|join(', ') }}</dd>
+        <dt>Preprocessing</dt><dd>Inside every CV fold and the saved pipeline: median imputation → {% if panel.key == 'pima' %}log1p(Insulin) → {% endif %}standardisation. Missing optional Pima inputs are imputed with the training median. No test data is used for imputation, scaling or hyper-parameter choice.</dd>
+        <dt>Explanations</dt><dd>SHAP PermutationExplainer on probability output ({{ m.shap_method }}); occlusion fallback if SHAP is unavailable.</dd>
+        <dt>Trained</dt><dd>{{ m.trained_at_utc|dt }} · {{ m.training_seconds }} s</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Limitations to keep in mind</h3>
+      <ul class="small" style="color:var(--ink-2)">
+        {% if panel.key == 'pima' %}
+        <li><strong>Population:</strong> the Pima Indians Diabetes dataset contains only women of Pima Indian heritage aged 21+. Performance for other ancestries, men, or pregnant users is unknown and the model is not used for them.</li>
+        <li><strong>Sample size:</strong> {{ m.train_size + m.test_size }} usable rows after treating implausible zeros as missing; the test split ({{ m.test_size }} rows) gives wide confidence intervals — treat metrics as approximate.</li>
+        <li><strong>Old measurements:</strong> collected decades ago with different laboratory and clinical practice from today.</li>
+        <li><strong>Features:</strong> triceps skinfold and 2-hour serum insulin are missing for many participants, so predictions rely heavily on imputed values for those inputs when users leave them blank.</li>
+        <li><strong>Label:</strong> {{ m.label_description }}</li>
+        {% else %}
+        <li><strong>Label leakage by design:</strong> fasting plasma glucose is itself part of the diagnostic work-up, so the very high AUC partly reflects a diagnostic measurement rather than pure risk-factor prediction. Without glucose the model discriminates substantially less well.</li>
+        <li><strong>Label definition:</strong> {{ m.label_description }}</li>
+        <li><strong>Selection bias:</strong> only attendees of the morning fasting examination are included; survey weights are not applied when fitting; adults 80+ are top-coded at 80.</li>
+        <li><strong>Population:</strong> {{ m.population }} Performance in South Asian or other non-US populations is not established.</li>
+        <li><strong>Subgroups:</strong> sex is a model feature; subgroup gaps above should be monitored and the model re-validated before any real-world deployment.</li>
+        {% endif %}
+        <li><strong>Single split:</strong> test metrics come from one stratified 80/20 split (seed 42). No external validation was performed.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}" defer></script>
+{% endblock %}

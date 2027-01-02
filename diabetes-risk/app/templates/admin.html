@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Admin &amp; model info — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="eyebrow">Admin</span>
+  <h1>Model, data &amp; artefact information</h1>
+  <p>Read-only operational view of what is on disk, how the models were trained and what the data-quality checks found. This page is local and is not protected by authentication — do not deploy it publicly.</p>
+</div>
+
+<section class="card card-flush mb-2" aria-labelledby="art-title">
+  <div class="card-head">
+    <div>
+      <h2 id="art-title" class="mb-0">Artefacts on disk</h2>
+      <p class="card-sub">Files required by the app. SHA-256 is shown truncated to 16 hex characters for integrity checking.</p>
+    </div>
+  </div>
+  <div class="table-wrap" style="border:0;border-radius:0;border-top:1px solid var(--line-soft)">
+    <table class="data">
+      <thead><tr><th>Artefact</th><th>Path</th><th>Status</th><th class="num">Size</th><th>Modified (UTC)</th><th>SHA-256</th></tr></thead>
+      <tbody>
+        {% for a in artifacts %}
+        <tr>
+          <td class="strong">{{ a.label }}</td>
+          <td class="mono">{{ a.path }}</td>
+          <td>{% if a.exists %}<span class="pill pill-low">Present</span>{% else %}<span class="pill pill-high">Missing</span>{% endif %}</td>
+          <td class="num">{{ a.size_kb ~ ' KB' if a.size_kb is not none else '—' }}</td>
+          <td class="nowrap">{{ a.modified or '—' }}</td>
+          <td class="mono">{{ a.sha256_short or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid grid-2 mb-2">
+  <section class="card" aria-labelledby="train-title">
+    <h2 id="train-title">Training configuration</h2>
+    {% if training_config %}
+    <dl class="kv kv-sm">
+      <dt>Last training run</dt><dd>{{ training_config.generated_at_utc|dt }} · {{ training_config.total_training_seconds }} s</dd>
+      <dt>Random seed</dt><dd>{{ training_config.random_seed }}</dd>
+      <dt>Train / test split</dt><dd>Stratified {{ (100 - training_config.test_size * 100)|round(0)|int }} / {{ (training_config.test_size * 100)|round(0)|int }}, test untouched until final evaluation</dd>
+      <dt>Cross-validation</dt><dd>StratifiedKFold, {{ training_config.cv_folds }} folds (scoring ROC-AUC)</dd>
+      <dt>Tuning budget (n_iter)</dt><dd>Pima {{ training_config.tuning.n_iter.pima }} · NHANES {{ training_config.tuning.n_iter.nhanes }} {{ '(quick debug mode)' if training_config.quick_mode }}</dd>
+      <dt>Selection rule</dt><dd>{{ training_config.selection_rule }}</dd>
+      <dt>Threshold rule</dt><dd>{{ training_config.threshold_rule }}</dd>
+      <dt>Calibration rule</dt><dd>{{ training_config.calibration_rule }}</dd>
+      <dt>Environment</dt><dd>Python {{ training_config.python }} on {{ training_config.platform }}</dd>
+    </dl>
+    <h3 class="mt-2">Library versions</h3>
+    <dl class="kv kv-sm">
+      {% for k, v in training_config.library_versions.items() %}
+      <dt>{{ k }}</dt><dd>{{ v }}</dd>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p class="muted mb-0">No training configuration found. Run <span class="mono">python train.py</span>.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="models-title">
+    <h2 id="models-title">Models currently saved</h2>
+    {% if metrics_models %}
+      {% for key, m in metrics_models.items() %}
+      <div class="card mb-2" style="box-shadow:none;background:var(--surface-2)">
+        <div class="row row-between mb-1">
+          <h3 class="mb-0">{{ m.display_name }}</h3>
+          <span class="pill pill-primary">{{ m.model_name }}</span>
+        </div>
+        <dl class="kv kv-sm">
+          <dt>Calibration</dt><dd>{{ m.calibration_method }}</dd>
+          <dt>Decision threshold</dt><dd>{{ m.threshold|num(4) }} (Youden's J on OOF)</dd>
+          <dt>Train / test rows</dt><dd>{{ m.train_size }} / {{ m.test_size }} · {{ m.n_features }} features</dd>
+          <dt>Test ROC-AUC / PR-AUC</dt><dd>{{ m.test_metrics.roc_auc|num(4) }} / {{ m.test_metrics.pr_auc|num(4) }}</dd>
+          <dt>Test sensitivity / specificity</dt><dd>{{ m.test_metrics.sensitivity|num(3) }} / {{ m.test_metrics.specificity|num(3) }}</dd>
+          <dt>Test Brier</dt><dd>{{ m.test_metrics.brier_score|num(4) }}</dd>
+          <dt>Features</dt><dd class="mono">{{ m.features|join(', ') }}</dd>
+          <dt>Trained</dt><dd>{{ m.trained_at_utc|dt }}</dd>
+        </dl>
+      </div>
+      {% endfor %}
+    {% else %}
+    <p class="muted mb-0">No metrics JSON found.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card mb-2" aria-labelledby="dq-title">
+  <h2 id="dq-title">Data-quality monitoring</h2>
+  <p class="small muted">Snapshot generated {{ data_quality.generated_at_utc|dt }} by re-reading the source CSV files. Training-time metrics are checked against these inputs.</p>
+  <div class="grid grid-2">
+    {% for key, label in [('pima', 'Pima Indians Diabetes dataset'), ('nhanes', 'NHANES 2015–2018 adult cohort')] %}
+    {% set d = data_quality.get(key, {}) %}
+    <div class="card" style="box-shadow:none;background:var(--surface-2)">
+      <h3>{{ label }}</h3>
+      {% if d.get('error') %}
+        <div class="alert alert-error"><div>{{ d.error }}</div></div>
+      {% else %}
+      <dl class="kv kv-sm">
+        <dt>Rows used</dt><dd>{{ d.rows_used }}{% if d.rows_raw %} ({{ d.rows_raw }} raw){% endif %}</dd>
+        <dt>Duplicate rows</dt><dd>{{ d.duplicates }}</dd>
+        <dt>Outcome counts</dt><dd>{% for k, v in d.outcome_counts.items() %}{{ 'Positive' if k == '1' else 'Negative' }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+        <dt>Outcome rate</dt><dd>{{ (d.outcome_rate * 100)|num(2) }}%</dd>
+        {% if d.by_sex %}
+        <dt>By sex</dt><dd>{% for sex, s in d.by_sex.items() %}{{ sex }}: n={{ s.n }}, outcome {{ (s.outcome_rate * 100)|num(1) }}%{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+        {% endif %}
+        {% if d.by_cycle %}
+        <dt>By NHANES cycle</dt><dd>{% for cyc, s in d.by_cycle.items() %}{{ cyc }}: n={{ s.n }}, outcome {{ (s.outcome_rate * 100)|num(1) }}%{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+        {% endif %}
+        <dt>Sex composition</dt><dd>{{ d.sex_composition or 'Mixed sex: male 1 / female 0 (see data dictionary).' }}</dd>
+        {% if d.zero_counts_before_treatment %}
+        <dt>Zeros treated as missing</dt><dd>{% for col, n in d.zero_counts_before_treatment.items() %}{{ col }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+        {% endif %}
+      </dl>
+      {% if d.missing_pct_after_zero_as_missing or d.missing_pct %}
+      <h4 class="mt-2">Missing values (%)</h4>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Field</th><th class="num">Missing %</th></tr></thead>
+          <tbody>
+            {% for col, pct in (d.missing_pct_after_zero_as_missing or d.missing_pct).items() %}
+            <tr><td>{{ col }}</td><td class="num">{{ pct|num(2) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if d.range_checks or d.ranges %}
+      <h4 class="mt-2">Observed ranges (non-missing)</h4>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Field</th><th class="num">Minimum</th><th class="num">Maximum</th></tr></thead>
+          <tbody>
+            {% for col, rng in (d.range_checks or d.ranges).items() %}
+            {% if rng is mapping %}
+            <tr><td>{{ col }}</td><td class="num">{{ rng.get('min')|num(2) }}</td><td class="num">{{ rng.get('max')|num(2) }}</td></tr>
+            {% else %}
+            <tr><td>{{ col }}</td><td class="num">{{ rng[0]|num(2) }}</td><td class="num">{{ rng[1]|num(2) }}</td></tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <h4 class="mt-2">Known issues &amp; caveats</h4>
+      <ul class="small" style="margin-bottom:0">
+        {% for issue in d.issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card" aria-labelledby="prov-title">
+    <h2 id="prov-title">Data provenance — NHANES</h2>
+    {% if dictionary %}
+    <dl class="kv kv-sm">
+      <dt>Dataset</dt><dd>{{ dictionary.name }}</dd>
+      <dt>Agency</dt><dd>{{ dictionary.source.agency }}</dd>
+      <dt>Cycles</dt><dd>{{ dictionary.source.cycles|join(', ') }}</dd>
+      <dt>Licence</dt><dd>{{ dictionary.source.license }}</dd>
+      <dt>Built by</dt><dd class="mono">{{ dictionary.built_by }}</dd>
+      <dt>Built at (UTC)</dt><dd>{{ dictionary.generated_at_utc }}</dd>
+      <dt>Access date</dt><dd>{{ dictionary.source.access_date }}</dd>
+    </dl>
+    <details class="fold mt-2">
+      <summary>Source files downloaded ({{ dictionary.source.data_urls|length }})</summary>
+      <ul class="small mono" style="word-break:break-all">
+        {% for url in dictionary.source.data_urls %}<li>{{ url }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% else %}
+    <p class="muted mb-0">No data dictionary found. Run <span class="mono">python scripts/build_nhanes_dataset.py --no-download</span>.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="sec-title">
+    <h2 id="sec-title">Security &amp; privacy posture</h2>
+    <ul class="small" style="margin-bottom:0">
+      <li><strong>Session scoping:</strong> history rows are linked to a random anonymous token stored in a signed, HttpOnly, SameSite=Lax session cookie. Other browsers cannot read or delete your records.</li>
+      <li><strong>What is stored:</strong> the inputs you enter, model outputs, explanations and timestamps. No names, email addresses, phone numbers, IP addresses or user-agent strings are written to the history database.</li>
+      <li><strong>CSRF:</strong> every state-changing POST form includes a per-session CSRF token validated server-side.</li>
+      <li><strong>Headers:</strong> Content-Security-Policy (self only), X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Cache-Control: no-store are set on responses.</li>
+      <li><strong>Secrets:</strong> set <span class="mono">FLASK_SECRET_KEY</span> in the environment in production; otherwise a random key is generated and stored in <span class="mono">instance/secret.key</span>.</li>
+      <li><strong>Storage:</strong> the SQLite history database (<span class="mono">instance/history.sqlite3</span>) is <strong>not encrypted at rest</strong> and there is no login. This build is for local/educational use only; do not expose it publicly or enter identifiable patient data.</li>
+      <li><strong>PDF reports:</strong> generated in memory on demand from the single record requested; never written to disk by the app.</li>
+      <li><strong>No external calls:</strong> the app loads no CDN scripts, fonts or analytics; Chart.js is served locally.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

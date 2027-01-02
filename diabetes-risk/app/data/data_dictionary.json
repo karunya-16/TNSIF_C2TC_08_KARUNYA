@@ -1,0 +1,176 @@
+{
+  "name": "NHANES 2015-2018 non-pregnant adult fasting subsample",
+  "dataset_id": "nhanes_adults",
+  "generated_at_utc": "2026-12-29T13:25:03+00:00",
+  "built_by": "scripts/build_nhanes_dataset.py",
+  "source": {
+    "agency": "Centers for Disease Control and Prevention (CDC), National Center for Health Statistics (NCHS)",
+    "program": "National Health and Nutrition Examination Survey (NHANES)",
+    "cycles": [
+      "2015-2016 (I)",
+      "2017-2018 (J)"
+    ],
+    "data_urls": [
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/DEMO_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/BMX_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/BPX_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/GLU_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/INS_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/GHB_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/DIQ_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/RHQ_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/HDL_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/TRIGLY_I.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/DEMO_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/BMX_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/BPX_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/GLU_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/INS_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/GHB_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/DIQ_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/RHQ_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/HDL_J.xpt",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/TRIGLY_J.xpt"
+    ],
+    "documentation_urls": [
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/DEMO_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/BMX_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/BPX_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/GLU_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/INS_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2015/DataFiles/DIQ_I.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/DEMO_J.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/BMX_J.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/BPX_J.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/GLU_J.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/INS_J.htm",
+      "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/DIQ_J.htm"
+    ],
+    "license": "Public domain (US Government work). NHANES data are released as de-identified public-use files; see https://www.cdc.gov/nchs/nhanes/about_nhanes.htm",
+    "access_date": "2026-12-29"
+  },
+  "inclusion_criteria": [
+    "Participant examined in NHANES 2015-2016 or 2017-2018 and aged 20 years or older (RIDAGEYR >= 20).",
+    "Valid response to DIQ010: Yes (1) or No (2); borderline, refused and don't-know answers excluded.",
+    "Not pregnant at the examination (RIDEXPRG != 1 and RHD143 != 1).",
+    "Fasting plasma glucose measured (LBXGLU not missing), i.e. the morning fasting subsample."
+  ],
+  "label_definition": "Self-reported clinician-diagnosed diabetes. Outcome = 1 when DIQ010 = 1 (Yes); Outcome = 0 when DIQ010 = 2 (No). DIQ010 = 3 (borderline), 7 (refused), 9 (don't know) and missing are excluded. The NHANES question asks about diabetes 'other than during pregnancy'.",
+  "variables": {
+    "Cycle": {
+      "source": "NHANES survey cycle",
+      "definition": "Two-year NHANES cycle the participant was examined in."
+    },
+    "Sex": {
+      "source": "DEMO: RIAGENDR",
+      "definition": "Participant sex recorded by NHANES ('Gender').",
+      "coding": {
+        "Male": "RIAGENDR = 1",
+        "Female": "RIAGENDR = 2"
+      },
+      "model_use": "Used as a binary feature (Male=1, Female=0) in the mixed-sex model."
+    },
+    "Age": {
+      "source": "DEMO: RIDAGEYR",
+      "definition": "Age in years at screening. NHANES top-codes ages 80 and older at 80."
+    },
+    "BMI": {
+      "source": "BMX: BMXBMI",
+      "definition": "Body mass index (kg/m^2) measured at the mobile examination centre. Missing if not examined."
+    },
+    "SystolicBP": {
+      "source": "BPX: BPXSY1-BPXSY4",
+      "definition": "Mean of available systolic blood-pressure readings (mm Hg). Readings coded 0 (not measured) are treated as missing."
+    },
+    "DiastolicBP": {
+      "source": "BPX: BPXDI1-BPXDI4",
+      "definition": "Mean of available diastolic blood-pressure readings (mm Hg). Readings coded 0 (not measured) are treated as missing."
+    },
+    "FastingGlucose": {
+      "source": "GLU: LBXGLU",
+      "definition": "Fasting plasma glucose (mg/dL) measured in the morning fasting subsample.",
+      "model_use": "Laboratory feature; note that fasting glucose is also part of clinical diagnostic testing."
+    },
+    "Outcome": {
+      "source": "DIQ: DIQ010 ('Doctor told you have diabetes')",
+      "definition": "Self-reported clinician-diagnosed diabetes. Outcome = 1 when DIQ010 = 1 (Yes); Outcome = 0 when DIQ010 = 2 (No). DIQ010 = 3 (borderline), 7 (refused), 9 (don't know) and missing are excluded. The NHANES question asks about diabetes 'other than during pregnancy'.",
+      "limitations": "People with undiagnosed diabetes are labelled 0; self-report may be inaccurate."
+    }
+  },
+  "counts": {
+    "final_rows": 4695,
+    "by_sex": {
+      "Female": {
+        "n": 2406,
+        "outcome_rate": 0.1521
+      },
+      "Male": {
+        "n": 2289,
+        "outcome_rate": 0.1861
+      }
+    },
+    "by_cycle": {
+      "2015-2016": 2361,
+      "2017-2018": 2334
+    },
+    "outcome_counts": {
+      "0": 3903,
+      "1": 792
+    },
+    "missing_pct": {
+      "Cycle": 0.0,
+      "Sex": 0.0,
+      "Age": 0.0,
+      "BMI": 1.34,
+      "SystolicBP": 3.64,
+      "DiastolicBP": 3.96,
+      "FastingGlucose": 0.0,
+      "Outcome": 0.0
+    },
+    "cycles": [
+      {
+        "cycle": "2015-2016",
+        "participants_total": 9971,
+        "adults_20_plus": 5719,
+        "excluded_diq_not_yes_no": 134,
+        "excluded_pregnant_at_exam": 70,
+        "excluded_no_fasting_glucose": 3154,
+        "final_rows": 2361,
+        "extra_missing_pct": {
+          "FastingInsulin": 1.6,
+          "HbA1c": 0.0,
+          "HDL": 0.7,
+          "Triglycerides": 8.0
+        }
+      },
+      {
+        "cycle": "2017-2018",
+        "participants_total": 9254,
+        "adults_20_plus": 5569,
+        "excluded_diq_not_yes_no": 176,
+        "excluded_pregnant_at_exam": 56,
+        "excluded_no_fasting_glucose": 3003,
+        "final_rows": 2334,
+        "extra_missing_pct": {
+          "FastingInsulin": 2.0,
+          "HbA1c": 0.1,
+          "HDL": 1.8,
+          "Triglycerides": 1.8
+        }
+      }
+    ]
+  },
+  "preprocessing_notes": [
+    "Zero values in BPXSY* / BPXDI* are NHANES codes for readings not obtained and are treated as missing before averaging.",
+    "Median imputation of missing BMI / blood pressure happens inside each cross-validation training fold (never before splitting).",
+    "No participant sequence numbers (SEQN) are written to the analysis CSV.",
+    "NHANES examination weights are not applied: the dataset is used to fit an individual-level prediction model, not to estimate population prevalence."
+  ],
+  "limitations": [
+    "Only participants who attended the morning fasting examination are included; fasting-subsample participants are not a simple random sample of US adults.",
+    "The label is self-reported clinician-diagnosed diabetes and misses undiagnosed diabetes (roughly a quarter of US adults with diabetes may be undiagnosed).",
+    "NHANES is a US survey: performance for other countries (including India) is not established.",
+    "Fasting plasma glucose is itself used in clinical diagnosis, so the model's high AUC partly reflects a diagnostic measurement rather than pre-test risk factors alone.",
+    "The dataset is cross-sectional; it cannot predict future (incident) diabetes."
+  ]
+}

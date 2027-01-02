@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Your result — {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% set risk_cls = {'Low': 'low', 'Moderate': 'moderate', 'High': 'high'}.get(record.risk_category, 'neutral') %}
+{% set low = record.band_cutoffs.low_below %}
+{% set thr = record.threshold %}
+{% set prob = record.probability %}
+
+<div class="row row-between mb-2 no-print">
+  <div>
+    <span class="eyebrow">Assessment #{{ record.id }} · {{ record.created_at|dt }}</span>
+  </div>
+  <div class="row">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('assess') }}">New assessment</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('history_view') }}">History</a>
+  </div>
+</div>
+
+<section class="result-hero mb-2" aria-labelledby="result-title">
+  <div class="result-top">
+    <div class="result-main">
+      <div class="risk-line">
+        <span class="pill pill-{{ risk_cls }}">{{ record.risk_label }}</span>
+        <span class="pill pill-neutral">{{ record.pathway_short }}</span>
+      </div>
+      <h1 id="result-title">Your estimated diabetes risk</h1>
+      <div class="prob-label">
+        <span class="prob-value">{{ record.probability_pct|num(1) }}%</span>
+        <span class="prob-caption">estimated probability of the diabetes label used in training</span>
+      </div>
+      <div class="gauge" role="img" aria-label="Probability {{ record.probability_pct|num(1) }} percent on a scale with model-derived bands. Low below {{ (low * 100)|num(1) }} percent, moderate up to {{ (thr * 100)|num(1) }} percent, high at or above {{ (thr * 100)|num(1) }} percent.">
+        <div class="gauge-zones">
+          <span class="gauge-low" style="width: {{ (low * 100)|round(2) }}%"></span>
+          <span class="gauge-mod" style="width: {{ ((thr - low) * 100)|round(2) }}%"></span>
+          <span class="gauge-high" style="width: {{ ((1 - thr) * 100)|round(2) }}%"></span>
+        </div>
+        <span class="gauge-marker" style="left: {{ (prob * 100)|round(2) }}%"></span>
+      </div>
+      <div class="gauge-legend">
+        <span><strong>Low</strong> &lt; {{ (low * 100)|num(1) }}%</span>
+        <span><strong>Moderate</strong> {{ (low * 100)|num(1) }}–{{ (thr * 100)|num(1) }}%</span>
+        <span><strong>High</strong> ≥ {{ (thr * 100)|num(1) }}%</span>
+      </div>
+      <p class="risk-summary mt-2">{{ record.category_explanation }}</p>
+      <div class="alert alert-warn" style="margin-bottom:0">
+        <div><strong>This is not a diagnosis.</strong> The estimate comes from a statistical model trained on historical research data. A high value does not confirm diabetes and a low value does not rule it out. Risk bands are model-derived operating ranges, <em>not</em> clinical thresholds — validated laboratory thresholds appear only in the screening notes.</div>
+      </div>
+    </div>
+
+    <aside class="result-side" aria-label="Assessment details">
+      <div class="result-meta">
+        <div class="meta-row">
+          <span class="meta-key">Model used</span>
+          <span class="meta-val">{{ record.model_name }} <span class="muted">({{ record.display_name }})</span></span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Calibration</span>
+          <span class="meta-val">{{ record.calibration_method }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Decision threshold</span>
+          <span class="meta-val">{{ thr|num(3) }} <span class="muted">(Youden's J on out-of-fold training predictions)</span></span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Population the model supports</span>
+          <span class="meta-val" style="font-weight:500">{{ record.population }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">What the label means</span>
+          <span class="meta-val" style="font-weight:500">{{ record.label_description }}</span>
+        </div>
+      </div>
+      <div class="row no-print" style="margin-top:auto">
+        <a class="btn btn-primary" href="{{ url_for('download_report', record_id=record.id) }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
+          Download PDF report
+        </a>
+        {% if previous_id %}
+        <a class="btn btn-secondary" href="{{ url_for('compare', ids=[previous_id, record.id]) }}">Compare with previous</a>
+        {% endif %}
+      </div>
+      {% if not previous_id %}
+      <p class="small muted mb-0 no-print">Complete another {{ 'Pima' if record.pathway == 'pima_female' else 'NHANES' }} assessment later and a “Compare with previous” button will appear here.</p>
+      {% endif %}
+    </aside>
+  </div>
+</section>
+
+<div class="grid grid-sidebar mb-2">
+  <section class="card" aria-labelledby="shap-title">
+    <div class="card-head">
+      <div>
+        <h2 id="shap-title" class="mb-0">What influenced this estimate</h2>
+        <p class="card-sub">SHAP contributions for this prediction, in probability percentage points ({{ record.shap_method or 'SHAP' }}).</p>
+      </div>
+      <span class="pill pill-neutral">Baseline {{ (record.explanation.baseline_probability * 100)|num(1) }}%</span>
+    </div>
+    <div class="contrib-list">
+      {% for c in record.explanation.contributions %}
+      {% set is_pos = c.shap > 0 %}
+      {% set is_neg = c.shap < 0 %}
+      <div class="contrib-row">
+        <div class="contrib-name">{{ c.label }}<small>Your value: {{ c.value }}</small></div>
+        <div class="contrib-track" aria-hidden="true">
+          <span class="contrib-bar {{ 'pos' if is_pos else ('neg' if is_neg else '') }}"
+                style="width: {{ [4, [50, (c.abs_shap * 200)|round(1)]|min]|max }}%"></span>
+        </div>
+        <div class="contrib-val {{ 'pos' if is_pos else ('neg' if is_neg else 'neutral') }}">
+          {{ '%+.1f'|format(c.shap * 100) }} pp
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="shap-legend">
+      <span><span class="dot dot-pos"></span>Pushes the estimate up</span>
+      <span><span class="dot dot-neg"></span>Pushes the estimate down</span>
+      <span>Bars are scaled to the largest contribution.</span>
+    </div>
+    <div class="baseline-note">
+      <strong>How to read this:</strong> each row shows how this model used one of your inputs compared with a typical reference profile
+      (training medians; baseline probability {{ (record.explanation.baseline_probability * 100)|num(1) }}%). The contributions add up to
+      your estimate minus the baseline: {{ (record.explanation.baseline_probability * 100)|num(1) }}%
+      {{ '%+.1f'|format((prob - record.explanation.baseline_probability) * 100) }} pp =
+      {{ record.probability_pct|num(1) }}%. SHAP describes model behaviour, <strong>not causation</strong> — a large contribution does not mean
+      that changing that factor will change your real risk.
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="notes-title">
+      <div class="card-head">
+        <div>
+          <h2 id="notes-title" class="mb-0">Screening notes</h2>
+          <p class="card-sub">Your own measurements compared with published guideline thresholds — separate from the model-derived risk band.</p>
+        </div>
+      </div>
+      {% if record.screening_notes %}
+        <div class="note-list">
+          {% for n in record.screening_notes %}
+          <div class="note-card {{ n.tone }}">
+            <h4>{{ n.title }}</h4>
+            <p>{{ n.text }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small muted mb-0">No value-specific screening notes apply to the measurements you entered.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="inputs-title">
+      <h2 id="inputs-title" class="mb-1">Your inputs</h2>
+      <dl class="kv kv-sm">
+        {% for row in record.display_inputs %}
+        <dt>{{ row.label }}</dt>
+        <dd>{{ row.value }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+  </div>
+</div>
+
+{% set recs = record.recommendations %}
+<section class="mb-2" aria-labelledby="recs-title">
+  <div class="row row-between mb-2">
+    <div>
+      <h2 id="recs-title" class="mb-0">Personalised recommendations</h2>
+      <p class="muted mb-0">Educational suggestions based on your risk band, age and inputs. Not a prescription. Do not start, stop or change any medicine based on this page.</p>
+    </div>
+  </div>
+  <div class="grid grid-2">
+    {% for sec in recs.sections %}
+    <article class="rec-card">
+      <h3>
+        <span class="rec-icon {{ 'icon-teal' if sec.key == 'nutrition' else ('icon-blue' if sec.key in ('activity', 'lifestyle') else 'icon-pink') }}" aria-hidden="true">
+          {% if sec.key == 'nutrition' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0zM7 4v3M12 3v4M17 4v3"/></svg>
+          {% elif sec.key == 'activity' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.2-6-2.2-3.5 4-2 2.5 3.5H19M11.2 15l-3.7 2.2M13.5 9.5L12 4.8"/></svg>
+          {% elif sec.key == 'lifestyle' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9zM7 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM12 11v6M9 14h6"/></svg>
+          {% endif %}
+        </span>
+        {{ sec.title }}
+      </h3>
+      <ul>
+        {% for item in sec['items'] %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid grid-2 mb-2">
+  <section class="card" aria-labelledby="avoid-title">
+    <h3 id="avoid-title" style="display:flex;align-items:center;gap:.5rem">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+      Things to avoid
+    </h3>
+    <ul class="avoid-list">
+      {% for item in recs.avoid %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="urgent-card" aria-labelledby="urgent-title">
+    <h3 id="urgent-title">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 9.5v4.5M12 17v.3"/></svg>
+      When to seek urgent care
+    </h3>
+    <p class="small" style="margin-bottom:.5rem;color:#7f1d1d">Seek urgent medical attention if you experience any of the following:</p>
+    <ul>
+      {% for item in recs.urgent_signs %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if recs.bmi_note %}
+<div class="alert alert-info mb-2">
+  <div><strong>About BMI:</strong> {{ recs.bmi_note }}</div>
+</div>
+{% endif %}
+
+<section class="disclaimer-box mb-2" aria-labelledby="disc-title">
+  <h3 id="disc-title" class="mb-1" style="font-size:.98rem">Medical disclaimer and limits</h3>
+  <p class="mb-1">{{ DISCLAIMER }}</p>
+  <p class="mb-1">{{ recs.pediatric_note }}</p>
+  <p class="mb-1"><strong>Model limits:</strong> {{ record.population }} Performance was measured on a single historical test split and may not transfer to other populations, ages or healthcare settings. A low estimate can miss undiagnosed diabetes; a high estimate can be a false alarm.</p>
+  <p class="mb-0"><strong>Educational sources:</strong> {{ recs.sources|join(' ') }}</p>
+</section>
+
+<div class="row no-print">
+  <a class="btn btn-primary" href="{{ url_for('download_report', record_id=record.id) }}">Download PDF report</a>
+  <a class="btn btn-secondary" href="{{ url_for('assess') }}">New assessment</a>
+  <a class="btn btn-secondary" href="{{ url_for('explain') }}">How SHAP explanations work</a>
+  <a class="btn btn-secondary" href="{{ url_for('history_view') }}">Back to history</a>
+</div>
+{% endblock %}

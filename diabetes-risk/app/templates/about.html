@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}About &amp; limitations — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="eyebrow">About the project</span>
+  <h1>About this tool, its data and its limits</h1>
+  <p>Diabetes Prediction and Classification Using Boosting Algorithms — an end-to-end, explainable, gender-aware and pregnancy-aware educational risk assessment built with Flask and scikit-learn.</p>
+</div>
+
+<div class="grid grid-sidebar">
+  <div class="stack">
+    <section class="card">
+      <h2>The problem &amp; objectives</h2>
+      <p>Type 2 diabetes is common, often silent for years, and frequently diagnosed late. Simple risk-awareness tools can help people understand which factors matter and prompt a conversation about screening — but only if they are honest about whom they apply to and what they can and cannot say.</p>
+      <p class="mb-1">This project has six objectives:</p>
+      <ul class="feature-list">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Gender-aware pathways.</strong> The Pima dataset contains only women, so men are assessed with a separate model trained on a mixed-sex dataset (NHANES) — never by misapplying the Pima model.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Pregnancy-safe pathway.</strong> Pregnant users get screening guidance and risk-factor education from recognised guidelines — no ML prediction, no diagnosis of gestational diabetes, no weight-loss or calorie-restriction advice.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Rigorous model comparison.</strong> {{ algorithm_count }} candidate algorithms per dataset, tuned only inside cross-validation folds, with an untouched final test set and clinically meaningful metrics (not accuracy alone).</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Explainable AI.</strong> Global and individual SHAP explanations in probability units, with a documented occlusion fallback.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Personalised, non-prescriptive recommendations.</strong> Indian-food-oriented nutrition, activity, sleep, hydration, stress and follow-up guidance that adapts to risk band, age and pathway.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Privacy and traceability.</strong> Anonymous browser-scoped history, on-demand PDF reports, data-quality monitoring and an admin model-information page.</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Datasets</h2>
+      <h3>Pima Indians Diabetes dataset — adult-female model</h3>
+      <p>The original dataset (768 rows, 8 numeric features + Outcome) comes from the US National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK) and was donated to the UCI Machine Learning Repository in 1990. It contains only adult women aged 21+ of Pima Indian heritage. Zeros in glucose, blood pressure, skinfold, insulin and BMI are conventionally treated as missing. Rows without a usable glucose, blood pressure, BMI or age are excluded (768 → 724 rows); the remaining rows are used with median imputation for missing skinfold and insulin fitted inside each training fold. The label indicates diabetes according to WHO criteria (2-hour OGTT).</p>
+      <h3 class="mt-2">NHANES 2015–2018 adult fasting subsample — mixed-sex model</h3>
+      <p class="mb-1"><strong>Source:</strong> {{ dictionary.source.agency if dictionary.source else 'CDC / National Center for Health Statistics' }} — National Health and Nutrition Examination Survey (NHANES), cycles {{ dictionary.source.cycles|join(' and ') if dictionary.source else '2015–2016 and 2017–2018' }}.</p>
+      <p class="mb-1"><strong>Licence / reuse:</strong> {{ dictionary.source.license if dictionary.source else 'Public domain (US Government work).' }}</p>
+      <p class="mb-1"><strong>Inclusion criteria:</strong></p>
+      <ul class="small">
+        {% for c in dictionary.inclusion_criteria|default([]) %}<li>{{ c }}</li>{% endfor %}
+        {% if not dictionary.inclusion_criteria %}<li>Adults aged 20+, valid yes/no response to DIQ010, not pregnant, with a measured fasting plasma glucose.</li>{% endif %}
+      </ul>
+      <p class="mb-1"><strong>Label:</strong> {{ dictionary.label_definition if dictionary.label_definition else 'Self-reported clinician-diagnosed diabetes (DIQ010 = Yes).' }}</p>
+      {% if dictionary.counts %}
+      <p class="mb-1"><strong>Resulting cohort:</strong> {{ dictionary.counts.final_rows }} adults — {{ dictionary.counts.by_sex.Female.n }} female ({{ (dictionary.counts.by_sex.Female.outcome_rate * 100)|num(1) }}% outcome) and {{ dictionary.counts.by_sex.Male.n }} male ({{ (dictionary.counts.by_sex.Male.outcome_rate * 100)|num(1) }}% outcome); {{ dictionary.counts.outcome_counts['1'] }} positive cases ({{ (dictionary.counts.outcome_counts['1'] / dictionary.counts.final_rows * 100)|num(1) }}%).</p>
+      {% endif %}
+      <h4 class="mt-2">Variables used by the NHANES model</h4>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Model field</th><th>NHANES source</th><th>Definition as used</th></tr></thead>
+          <tbody>
+            {% for name, v in (dictionary.variables or {}).items() %}
+            {% if name != 'Cycle' %}
+            <tr>
+              <td class="strong">{{ name }}</td>
+              <td class="mono">{{ v.source }}</td>
+              <td>{{ v.definition }}{% if v.coding %} <span class="muted">Coding: {% for label, code in v.coding.items() %}{{ label }} = {{ code }}{% if not loop.last %}; {% endif %}{% endfor %}.</span>{% endif %}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">Rebuild the cohort from official public-use files at any time with <span class="mono">python scripts/build_nhanes_dataset.py</span>. The script downloads the XPT files from the CDC, verifies variable names and writes the derived CSV plus <span class="mono">data/data_dictionary.json</span>.</p>
+      <p class="small muted mt-1 mb-0">Why not simply add a “sex” column to the Pima dataset? Because Pima contains only women: a fabricated male cohort would be scientifically invalid. Why not pool Pima and NHANES? Their populations, labels and feature definitions differ (2-hour OGTT glucose + pedigree score vs fasting glucose + blood pressure), so pooling would create a model that means nothing for either group.</p>
+    </section>
+
+    <section class="card">
+      <h2>Modelling &amp; validation pipeline</h2>
+      <ol class="small" style="margin-bottom:.5rem">
+        <li><strong>Split first:</strong> stratified 80/20 train/test split (seed 42). The test split is untouched until the final model is evaluated once.</li>
+        <li><strong>Preprocessing inside folds:</strong> median imputation → optional log1p of insulin (Pima) → standardisation, all inside a scikit-learn Pipeline refitted in every fold.</li>
+        <li><strong>Tuning:</strong> RandomizedSearchCV with 5-fold StratifiedKFold, scoring ROC-AUC, over {{ algorithm_count }} algorithms: Logistic Regression, Random Forest, Extra Trees, SVM (RBF), AdaBoost, Gradient Boosting, HistGradientBoosting, XGBoost, LightGBM, CatBoost, Explainable Boosting Machine, and a soft-voting ensemble of the three best individual models.</li>
+        <li><strong>Selection:</strong> highest out-of-fold ROC-AUC on the training split, ties broken by PR-AUC. Test performance plays no part in selection.</li>
+        <li><strong>Calibration &amp; threshold:</strong> uncalibrated vs sigmoid vs isotonic calibration compared by out-of-fold Brier score; the decision threshold maximises Youden's J on out-of-fold predictions. Risk bands: Low below 0.5 × threshold, Moderate up to the threshold, High at or above it — model-derived operating bands, <em>not</em> clinical thresholds.</li>
+        <li><strong>Evaluation:</strong> accuracy, balanced accuracy, precision, sensitivity/recall, specificity, F1, ROC-AUC, PR-AUC, Brier score, log loss, confusion matrix, calibration curve, and for NHANES sex-subgroup metrics and fairness gaps with bootstrap confidence intervals.</li>
+        <li><strong>Explainability:</strong> SHAP PermutationExplainer on the probability output relative to the training-median profile; global importance over a held-out sample; occlusion fallback.</li>
+      </ol>
+      {% if library_versions %}
+      <p class="small muted mb-0">Trained with {% for k, v in library_versions.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Clinical &amp; data limitations</h2>
+      <div class="grid grid-2">
+        <div>
+          <h3>Pima model</h3>
+          <ul class="small">
+            <li>Only adult women aged 21+ of Pima Indian heritage; not representative of men, pregnant women, or other ancestries.</li>
+            <li>Small sample collected decades ago with different clinical and laboratory practice.</li>
+            <li>Skinfold and insulin are frequently missing; predictions rely on median imputation when users leave them blank.</li>
+            <li>The model estimates a probability; it is not a diagnostic test.</li>
+          </ul>
+          <h3>NHANES model</h3>
+          <ul class="small">
+            <li>Uses fasting plasma glucose, which is itself part of the diagnostic process — the high ROC-AUC is partly diagnosis, not pure risk prediction.</li>
+            <li>Label is self-reported diagnosed diabetes and misses undiagnosed cases.</li>
+            <li>Morning fasting subsample only; survey weights not applied; ages top-coded at 80; US population only.</li>
+            <li>Cross-sectional data: cannot forecast future diabetes.</li>
+            <li>Sex is a feature; subgroup gaps must be monitored and the model re-validated before any deployment.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Pregnancy pathway</h3>
+          <ul class="small">
+            <li>No ML prediction is produced. Risk-factor awareness does not diagnose or exclude gestational diabetes.</li>
+            <li>Guidance summarises recognised sources (ADA, ACOG, WHO); local guidelines and your clinician's judgement take precedence.</li>
+            <li>Never use this tool to change insulin, tablets, supplements, diet or activity during pregnancy without professional advice.</li>
+          </ul>
+          <h3>App &amp; privacy</h3>
+          <ul class="small">
+            <li>History is stored in a local SQLite file scoped to an anonymous session token; no names, emails or IP addresses are saved.</li>
+            <li>The SQLite database is not encrypted at rest. Do not enter identifying details and do not expose this app publicly with real patient data.</li>
+            <li>Model outputs are probabilistic and may be miscalibrated for individuals unlike the training populations.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Future work</h2>
+      <ul class="small mb-0">
+        <li>External validation on an Indian (South Asian) cohort, including women and men, with regionally appropriate thresholds and food examples.</li>
+        <li>Add HbA1c and lipid variables from NHANES (already downloaded by the build script) and compare a laboratory-free lifestyle-only model.</li>
+        <li>Longitudinal prediction of incident diabetes and time-to-event models instead of cross-sectional classification.</li>
+        <li>Prospective evaluation of whether explainable risk communication improves screening uptake.</li>
+        <li>Formal fairness audit beyond sex (age, ethnicity, education) with calibrated threshold selection per group if justified.</li>
+      </ul>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <div class="card card-info">
+      <h3>At a glance</h3>
+      <dl class="kv kv-sm">
+        <dt>Task</dt><dd>Supervised binary classification</dd>
+        <dt>Algorithms compared</dt><dd>{{ algorithm_count }} per dataset</dd>
+        <dt>Pima usable rows</dt><dd>724 women (after treating zero values as missing and excluding rows without core measurements)</dd>
+        <dt>NHANES cohort</dt><dd>{{ counts or 4695 }} non-pregnant adults aged 20–80</dd>
+        <dt>Explanations</dt><dd>SHAP PermutationExplainer (probability units), occlusion fallback</dd>
+        <dt>Pregnancy</dt><dd>Rule-based safety pathway, no model</dd>
+        <dt>Reports</dt><dd>On-demand PDF (ReportLab)</dd>
+        <dt>History</dt><dd>Local SQLite, session-scoped</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Guideline sources used</h3>
+      <ul class="small mb-0">
+        <li>American Diabetes Association (ADA). <em>Standards of Care in Diabetes</em> — Diagnosis and Classification of Diabetes; Prevention or Delay of Diabetes and Associated Comorbidities; Management of Diabetes in Pregnancy; Older Adults. <span class="mono">diabetesjournals.org/care</span></li>
+        <li>American College of Obstetricians and Gynecologists (ACOG) — gestational diabetes screening and management guidance.</li>
+        <li>World Health Organization — physical activity guidelines (2020); antenatal care recommendations (2016); healthy diet fact sheet; appropriate BMI for Asian populations (Lancet, 2004).</li>
+        <li>ACC/AHA (2017) Guideline for high blood pressure in adults.</li>
+        <li>American Academy of Sleep Medicine &amp; Sleep Research Society (2015) — adult sleep duration recommendation.</li>
+        <li>Youden WJ (1950). Index for rating diagnostic tests. <em>Cancer</em>.</li>
+        <li>Lundberg SM, Lee SI (2017). A unified approach to interpreting model predictions. <em>NeurIPS</em>.</li>
+        <li>CDC/NCHS NHANES documentation — variable codebooks for DEMO, BMX, BPX, GLU, DIQ and RHQ (cycles 2015–2016, 2017–2018).</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}

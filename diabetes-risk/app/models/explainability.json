@@ -1,0 +1,168 @@
+{
+  "generated_at_utc": "2026-12-29T15:40:10+00:00",
+  "method": "SHAP PermutationExplainer (interventional) against the training-median reference profile, probability units; occlusion fallback if SHAP unavailable.",
+  "models": {
+    "pima": {
+      "method": "permutation_shap",
+      "reference_profile": {
+        "Pregnancies": 3.0,
+        "Glucose": 117.0,
+        "BloodPressure": 72.0,
+        "SkinThickness": 29.0,
+        "Insulin": 122.0,
+        "BMI": 32.0,
+        "DiabetesPedigreeFunction": 0.378,
+        "Age": 29.0
+      },
+      "base_probability": 0.3291,
+      "sample_size": 50,
+      "global_importance": [
+        {
+          "feature": "Glucose",
+          "mean_abs_shap": 0.14918,
+          "mean_signed_shap": 0.06594,
+          "share": 0.334,
+          "direction": "increases"
+        },
+        {
+          "feature": "Age",
+          "mean_abs_shap": 0.10184,
+          "mean_signed_shap": -0.01937,
+          "share": 0.228,
+          "direction": "decreases"
+        },
+        {
+          "feature": "DiabetesPedigreeFunction",
+          "mean_abs_shap": 0.06677,
+          "mean_signed_shap": 0.0151,
+          "share": 0.1495,
+          "direction": "increases"
+        },
+        {
+          "feature": "BMI",
+          "mean_abs_shap": 0.05945,
+          "mean_signed_shap": -0.03962,
+          "share": 0.1331,
+          "direction": "decreases"
+        },
+        {
+          "feature": "Pregnancies",
+          "mean_abs_shap": 0.05005,
+          "mean_signed_shap": 0.04335,
+          "share": 0.112,
+          "direction": "increases"
+        },
+        {
+          "feature": "Insulin",
+          "mean_abs_shap": 0.00956,
+          "mean_signed_shap": -0.0034,
+          "share": 0.0214,
+          "direction": "decreases"
+        },
+        {
+          "feature": "SkinThickness",
+          "mean_abs_shap": 0.00634,
+          "mean_signed_shap": 0.00052,
+          "share": 0.0142,
+          "direction": "increases"
+        },
+        {
+          "feature": "BloodPressure",
+          "mean_abs_shap": 0.0035,
+          "mean_signed_shap": -0.00217,
+          "share": 0.0078,
+          "direction": "decreases"
+        }
+      ],
+      "notes": [
+        "SHAP values describe how the model used each input relative to a typical reference profile (training medians).",
+        "A positive value means the feature pushed the model's estimated probability up; a negative value pushed it down.",
+        "Feature importance and SHAP explain model behaviour only. They do not prove causation or that changing a factor will change your real risk.",
+        "Contributions are calculated for this model and dataset; a different model or population can rely on different features."
+      ],
+      "generated_with_seed": 42,
+      "feature_labels": {
+        "Pregnancies": "Number of pregnancies",
+        "Glucose": "Plasma glucose (2-hour OGTT)",
+        "BloodPressure": "Diastolic blood pressure",
+        "SkinThickness": "Triceps skinfold thickness (optional)",
+        "Insulin": "2-hour serum insulin (optional)",
+        "BMI": "Body mass index (BMI)",
+        "DiabetesPedigreeFunction": "Diabetes pedigree function",
+        "Age": "Age"
+      }
+    },
+    "nhanes": {
+      "method": "permutation_shap",
+      "reference_profile": {
+        "Age": 52.0,
+        "Sex": 0.0,
+        "BMI": 28.5,
+        "SystolicBP": 123.3,
+        "DiastolicBP": 70.7,
+        "FastingGlucose": 103.0
+      },
+      "base_probability": 0.03851,
+      "sample_size": 50,
+      "global_importance": [
+        {
+          "feature": "FastingGlucose",
+          "mean_abs_shap": 0.13723,
+          "mean_signed_shap": 0.13534,
+          "share": 0.6899,
+          "direction": "increases"
+        },
+        {
+          "feature": "Age",
+          "mean_abs_shap": 0.03464,
+          "mean_signed_shap": 0.01117,
+          "share": 0.1741,
+          "direction": "increases"
+        },
+        {
+          "feature": "BMI",
+          "mean_abs_shap": 0.0121,
+          "mean_signed_shap": -0.00209,
+          "share": 0.0608,
+          "direction": "decreases"
+        },
+        {
+          "feature": "SystolicBP",
+          "mean_abs_shap": 0.00609,
+          "mean_signed_shap": 0.00205,
+          "share": 0.0306,
+          "direction": "increases"
+        },
+        {
+          "feature": "Sex",
+          "mean_abs_shap": 0.00469,
+          "mean_signed_shap": 0.00469,
+          "share": 0.0236,
+          "direction": "increases"
+        },
+        {
+          "feature": "DiastolicBP",
+          "mean_abs_shap": 0.00417,
+          "mean_signed_shap": -0.0039,
+          "share": 0.021,
+          "direction": "decreases"
+        }
+      ],
+      "notes": [
+        "SHAP values describe how the model used each input relative to a typical reference profile (training medians).",
+        "A positive value means the feature pushed the model's estimated probability up; a negative value pushed it down.",
+        "Feature importance and SHAP explain model behaviour only. They do not prove causation or that changing a factor will change your real risk.",
+        "Contributions are calculated for this model and dataset; a different model or population can rely on different features."
+      ],
+      "generated_with_seed": 42,
+      "feature_labels": {
+        "Age": "Age",
+        "Sex": "Sex",
+        "BMI": "Body mass index (BMI)",
+        "SystolicBP": "Systolic blood pressure",
+        "DiastolicBP": "Diastolic blood pressure",
+        "FastingGlucose": "Fasting plasma glucose"
+      }
+    }
+  }
+}

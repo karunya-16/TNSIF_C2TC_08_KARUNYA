@@ -1,0 +1,32 @@
+# Diabetes Prediction and Classification Using Boosting Algorithms
+# Tested with Python 3.11.9 on Windows (see "Tested version" comments).
+# Install:  pip install -r requirements.txt
+
+# Web application
+Flask>=3.0,<4            # tested 3.1.3
+
+# Data handling and numerical computing
+numpy>=1.26              # tested 2.4.6
+pandas>=2.2              # tested 3.1.2
+scipy>=1.11              # tested 1.17.1
+joblib>=1.3              # tested 1.6.0
+
+# Machine learning
+scikit-learn>=1.6,<2     # tested 1.9.1 (Pipeline, RandomizedSearchCV, IsotonicRegression, ClassifierMixin APIs)
+xgboost>=2.0             # tested 3.2.0
+lightgbm>=4.3            # tested 4.7.0
+catboost>=1.2            # tested 1.2.10
+interpret>=0.6           # tested 0.7.8  (Explainable Boosting Machine)
+shap>=0.46               # tested 0.51.0 (PermutationExplainer with seed + silent arguments)
+
+# Charts, PDF reports, datasets
+matplotlib>=3.8          # tested 3.11.2 (dashboard figures)
+reportlab>=4.0           # tested 5.2.0  (PDF reports)
+pyreadstat>=1.2          # tested 1.3.9  (reading NHANES XPT files in scripts/build_nhanes_dataset.py)
+requests>=2.31           # tested 2.34.2 (downloading NHANES public-use files)
+
+# Testing
+pytest>=8.0              # tested 9.2.0
+
+# Presentation (optional: rebuilds the project summary deck via scripts/build_presentation.py)
+python-pptx>=1.0,<2      # tested 1.0.2

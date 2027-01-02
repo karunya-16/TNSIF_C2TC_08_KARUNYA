@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Pregnancy screening guidance — {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% set g = record.pregnancy_guidance %}
+{% set risk_cls = {'Low': 'low', 'Moderate': 'moderate', 'High': 'high'}.get(record.risk_category, 'pregnancy') %}
+
+<div class="row row-between mb-2 no-print">
+  <span class="eyebrow">Guidance #{{ record.id }} · {{ record.created_at|dt }}</span>
+  <div class="row">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('assess', pathway='pregnancy') }}">New pregnancy assessment</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('history_view') }}">History</a>
+  </div>
+</div>
+
+<section class="result-hero mb-2" aria-labelledby="result-title">
+  <div class="result-top">
+    <div class="result-main">
+      <div class="risk-line">
+        <span class="pill pill-pregnancy">Pregnancy · screening guidance only</span>
+        <span class="pill pill-neutral">No ML prediction</span>
+      </div>
+      <h1 id="result-title">Your pregnancy pathway summary</h1>
+      <div class="alert alert-warn mt-1" style="margin-bottom:1rem">
+        <div><strong>No diagnosis is made here.</strong> No machine-learning model was run for this assessment. The Pima dataset is not a gestational-diabetes dataset and the NHANES model was trained on non-pregnant adults, so neither is appropriate during pregnancy.</div>
+      </div>
+      <p class="risk-summary">{{ g.summary }}</p>
+      <div class="alert {{ 'alert-warn' if g.summary_tone == 'attention' else 'alert-info' }}" style="margin-bottom:0">
+        <div><strong>Next step:</strong> {{ g.next_steps[0] }}</div>
+      </div>
+    </div>
+    <aside class="result-side" aria-label="Summary details">
+      <div class="stat stat-pink" style="background:#fff;box-shadow:none">
+        <div class="stat-label">Risk factors reported</div>
+        <div class="stat-value">{{ g.risk_factor_count }} <span style="font-size:1rem;font-weight:600;color:var(--muted)">of 4 assessed</span></div>
+        <div class="stat-note">Risk factors are not a diagnosis. Having none does not rule out gestational diabetes — routine screening is still recommended.</div>
+      </div>
+      <div class="result-meta">
+        <div class="meta-row">
+          <span class="meta-key">Pathway</span>
+          <span class="meta-val" style="font-weight:500">{{ record.pathway_display }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">Assessment</span>
+          <span class="meta-val" style="font-weight:500">Risk-factor awareness, screening education and pregnancy-safe recommendations. No probability estimate is produced.</span>
+        </div>
+      </div>
+      <div class="row no-print" style="margin-top:auto">
+        <a class="btn btn-primary" href="{{ url_for('download_report', record_id=record.id) }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
+          Download PDF report
+        </a>
+        {% if previous_id %}
+        <a class="btn btn-secondary" href="{{ url_for('compare', ids=[previous_id, record.id]) }}">Compare with previous</a>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="grid grid-sidebar mb-2">
+  <section class="card" aria-labelledby="rf-title">
+    <div class="card-head">
+      <div>
+        <h2 id="rf-title" class="mb-0">Risk-factor awareness</h2>
+        <p class="card-sub">Guidelines link these factors to a higher chance of gestational diabetes. They do not diagnose it.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Factor</th><th>Your report</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          {% for f in g.risk_factors %}
+          <tr>
+            <td class="strong">{{ f.label }}</td>
+            <td>
+              {% if f.present %}<span class="pill pill-high">Reported</span>
+              {% elif f.unsure %}<span class="pill pill-moderate">Not sure</span>
+              {% else %}<span class="pill pill-low">Not reported</span>{% endif %}
+            </td>
+            <td>{{ f.note }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">If you are unsure about a previous diagnosis or family history, mention it to your maternity team so they can assess it with you.</p>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="inputs-title">
+      <h2 id="inputs-title" class="mb-1">Your inputs</h2>
+      <dl class="kv kv-sm">
+        {% for row in record.display_inputs %}
+        <dt>{{ row.label }}</dt>
+        <dd>{{ row.value }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+    <section class="card card-warn" aria-labelledby="dont-title">
+      <h2 id="dont-title" class="mb-1">Important — do not</h2>
+      <ul class="avoid-list" style="margin:0;padding-left:1.1rem">
+        {% for item in g.avoid %}<li style="color:#78350f">{{ item }}</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-2">
+  <section class="card" aria-labelledby="screen-title">
+    <div class="card-head">
+      <div>
+        <h2 id="screen-title" class="mb-0">Gestational diabetes screening</h2>
+        <p class="card-sub">Based on ADA Standards of Care guidance — discuss the timing and tests with your maternity team.</p>
+      </div>
+    </div>
+    <ul class="feature-list" style="gap:.75rem">
+      {% for item in g.screening %}
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+        <span>{{ item }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="edu-title">
+    <div class="card-head">
+      <div>
+        <h2 id="edu-title" class="mb-0">What you should know</h2>
+        <p class="card-sub">Plain-language education about gestational diabetes and antenatal care.</p>
+      </div>
+    </div>
+    <ul class="feature-list" style="gap:.75rem">
+      {% for item in g.education %}
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+        <span>{{ item }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="mb-2" aria-labelledby="recs-title">
+  <div class="mb-2">
+    <h2 id="recs-title" class="mb-0">Pregnancy-safe recommendations</h2>
+    <p class="muted mb-0">General education — not a prescription. Never start, stop or change any medicine, insulin dose or supplement based on this page.</p>
+  </div>
+  <div class="grid grid-2">
+    {% for sec in g.sections %}
+    <article class="rec-card">
+      <h3>
+        <span class="rec-icon {{ 'icon-teal' if sec.key == 'nutrition' else ('icon-blue' if sec.key == 'activity' else 'icon-pink') }}" aria-hidden="true">
+          {% if sec.key == 'nutrition' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0zM7 4v3M12 3v4M17 4v3"/></svg>
+          {% elif sec.key == 'activity' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.2-6-2.2-3.5 4-2 2.5 3.5H19M11.2 15l-3.7 2.2M13.5 9.5L12 4.8"/></svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-7-10a4.5 4.5 0 0 1 7-3.7A4.5 4.5 0 0 1 19 11c0 5.4-7 10-7 10z"/></svg>
+          {% endif %}
+        </span>
+        {{ sec.title }}
+      </h3>
+      <ul>
+        {% for item in sec['items'] %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid grid-2 mb-2">
+  <section class="urgent-card" aria-labelledby="urgent-title">
+    <h3 id="urgent-title">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 9.5v4.5M12 17v.3"/></svg>
+      Urgent warning signs — seek medical care promptly
+    </h3>
+    <p class="small" style="margin-bottom:.5rem;color:#7f1d1d">Contact your maternity unit or emergency services if you experience:</p>
+    <ul>
+      {% for item in g.urgent_warnings %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="next-title">
+    <h3 id="next-title">Your next steps</h3>
+    <ul class="feature-list" style="gap:.75rem">
+      {% for item in g.next_steps %}
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+        <span>{{ item }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="alert alert-info mt-2" style="margin-bottom:0">
+      <div>Keep all your scheduled antenatal visits, blood-pressure checks and other tests even if you feel well.</div>
+    </div>
+  </section>
+</div>
+
+<section class="disclaimer-box mb-2" aria-labelledby="disc-title">
+  <h3 id="disc-title" class="mb-1" style="font-size:.98rem">Medical disclaimer</h3>
+  <p class="mb-1">{{ DISCLAIMER }}</p>
+  <p class="mb-1"><strong>Pregnancy pathway:</strong> {{ PREGNANCY_DISCLAIMER }}</p>
+  <p class="mb-0"><strong>Educational sources:</strong> {{ g.sources|join(' ') }}</p>
+</section>
+
+<div class="row no-print">
+  <a class="btn btn-primary" href="{{ url_for('download_report', record_id=record.id) }}">Download PDF report</a>
+  <a class="btn btn-secondary" href="{{ url_for('assess', pathway='pregnancy') }}">New assessment</a>
+  <a class="btn btn-secondary" href="{{ url_for('about') }}">About the project &amp; limitations</a>
+  <a class="btn btn-secondary" href="{{ url_for('history_view') }}">Back to history</a>
+</div>
+{% endblock %}

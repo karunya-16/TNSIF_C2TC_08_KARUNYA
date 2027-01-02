@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — {{ title }} | {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code" aria-hidden="true">{{ code }}</div>
+  <h1>{{ title }}</h1>
+  <p class="muted" style="max-width:52ch;margin:0 auto 1.4rem">{{ message }}</p>
+  <div class="row" style="justify-content:center">
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Go to home</a>
+    <a class="btn btn-secondary" href="{{ url_for('assess') }}">Start an assessment</a>
+    <a class="btn btn-secondary" href="{{ url_for('history_view') }}">View history</a>
+  </div>
+</div>
+{% endblock %}

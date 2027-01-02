@@ -1,0 +1,58 @@
+{
+  "generated_at_utc": "2026-12-29T15:40:10+00:00",
+  "random_seed": 42,
+  "test_size": 0.2,
+  "cv_folds": 5,
+  "calibration_oof_scheme": "Recalibration maps (sigmoid / isotonic) are fitted on the 5-fold out-of-fold probabilities of the selected algorithm; the calibration method is chosen by nested out-of-fold Brier score on the training split, then the winning map is fitted on all training out-of-fold predictions and wrapped around one model fitted on the full training split.",
+  "tuning": {
+    "method": "RandomizedSearchCV",
+    "scoring": "roc_auc",
+    "n_iter": {
+      "pima": 12,
+      "nhanes": 6
+    },
+    "search_n_jobs": 2
+  },
+  "selection_rule": "Highest mean out-of-fold ROC-AUC on the training split during stratified 5-fold cross-validation; ties broken by out-of-fold PR-AUC. The test split is used once, for the selected model only. Decision threshold maximises Youden's J on out-of-fold training predictions.",
+  "threshold_rule": "Youden's J on out-of-fold training predictions",
+  "calibration_rule": "OOF Brier score on training split (lower is better; tie-break log loss)",
+  "quick_mode": false,
+  "total_training_seconds": 1461.9,
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "library_versions": {
+    "scikit-learn": "1.9.1",
+    "pandas": "3.1.2",
+    "numpy": "2.4.6",
+    "shap": "0.51.0",
+    "xgboost": "3.2.0",
+    "lightgbm": "4.7.0",
+    "catboost": "1.2.10",
+    "interpret": "0.7.8"
+  },
+  "data_snapshot": {
+    "pima_rows": 724,
+    "nhanes_rows": 4695,
+    "nhanes_inputs": [
+      "Age",
+      "BMI",
+      "SystolicBP",
+      "DiastolicBP",
+      "FastingGlucose"
+    ],
+    "nhanes_features": [
+      "Age",
+      "Sex",
+      "BMI",
+      "SystolicBP",
+      "DiastolicBP",
+      "FastingGlucose"
+    ]
+  },
+  "artifacts": {
+    "pima_model": "models\\best_diabetes_model.joblib",
+    "nhanes_model": "models\\nhanes_mixed_sex_model.joblib",
+    "metrics": "models\\model_metrics.json",
+    "explainability": "models\\explainability.json"
+  }
+}

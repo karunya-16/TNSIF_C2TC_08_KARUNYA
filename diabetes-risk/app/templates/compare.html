@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Compare assessments — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="row row-between mb-2">
+  <div class="page-head" style="margin-bottom:0">
+    <span class="eyebrow">Comparison</span>
+    <h1>Assessment #{{ left.id }} vs #{{ right.id }}</h1>
+    <p>{{ left.created_at|dt }} → {{ right.created_at|dt }}. Differences are shown as newer minus older.</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('history_view') }}">Back to history</a>
+</div>
+
+{% if not same_model %}
+<div class="alert alert-warn mb-2" role="note">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto;margin-top:1px" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 9.5v4.5M12 17v.3"/></svg>
+  <div>
+    <strong>These assessments used different pathways or models.</strong>
+    #{{ left.id }} used {{ left.pathway_display }} and #{{ right.id }} used {{ right.pathway_display }}.
+    Their outputs are not directly comparable — a probability from one model cannot be meaningfully subtracted from a probability or guidance from another. Inputs are still shown side by side for reference.
+  </div>
+</div>
+{% endif %}
+
+<div class="compare-grid mb-2">
+  {% for side, rec in [('Older', left), ('Newer', right)] %}
+  <div class="compare-head">
+    <div class="row row-between mb-1">
+      <span class="label">{{ side }} · #{{ rec.id }}</span>
+      {% if rec.pathway == 'pregnancy' %}
+        <span class="pill pill-pregnancy">Pregnancy · guidance</span>
+      {% else %}
+        {% set rc = {'Low': 'low', 'Moderate': 'moderate', 'High': 'high'}.get(rec.risk_category, 'neutral') %}
+        <span class="pill pill-{{ rc }}">{{ rec.risk_category }}</span>
+      {% endif %}
+    </div>
+    {% if rec.probability is not none %}
+      <div class="big">{{ (rec.probability * 100)|num(1) }}%</div>
+      <div class="small muted">estimated probability · threshold {{ rec.threshold|num(3) }}</div>
+    {% else %}
+      <div class="big" style="font-size:1.35rem;padding:.35rem 0">Screening guidance only</div>
+      <div class="small muted">No ML prediction — {{ rec.pregnancy_guidance.risk_factor_count }} of 4 risk factors reported</div>
+    {% endif %}
+    <div class="record-meta mt-1">
+      {{ rec.created_at|dt }}<br>
+      {{ rec.model_name or 'No model (pregnancy pathway)' }}{% if rec.model_name %} · {{ rec.display_name }}{% endif %}
+    </div>
+    <div class="row mt-2">
+      <a class="btn btn-soft btn-sm" href="{{ url_for('result_view', record_id=rec.id) }}">View assessment</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('download_report', record_id=rec.id) }}">PDF</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if comparison.probability and same_model %}
+<section class="card mb-2" aria-labelledby="change-title">
+  <div class="card-head">
+    <div>
+      <h2 id="change-title" class="mb-0">Change in estimated probability</h2>
+      <p class="card-sub">Same model and pathway, so the estimates can be compared. A change in estimate is not a change in your true risk — model outputs vary with inputs and have uncertainty.</p>
+    </div>
+  </div>
+  {% set d = comparison.probability.pp_delta %}
+  <div class="row" style="gap:1.5rem;align-items:center">
+    <div class="stat stat-blue" style="min-width:190px">
+      <div class="stat-label">Change</div>
+      <div class="stat-value {{ 'delta-up' if d > 0.05 else ('delta-down' if d < -0.05 else 'delta-flat') }}" style="font-size:1.6rem">
+        {{ '%+.1f'|format(d) }} pp
+      </div>
+      <div class="stat-note">{{ (comparison.probability.left * 100)|num(1) }}% → {{ (comparison.probability.right * 100)|num(1) }}%</div>
+    </div>
+    <div>
+      <p class="mb-1">
+        Risk band:
+        {% if comparison.probability.category_from == comparison.probability.category_to %}
+          unchanged at <strong>{{ comparison.probability.category_to }}</strong>.
+        {% else %}
+          <strong>{{ comparison.probability.category_from }}</strong> → <strong>{{ comparison.probability.category_to }}</strong>.
+        {% endif %}
+      </p>
+      <p class="small muted mb-0">Risk bands are model-derived operating ranges around the decision threshold, not clinical thresholds. A shift across a band boundary is a prompt to review your inputs and discuss screening with a clinician — not a diagnosis.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="card card-flush mb-2" aria-labelledby="inputs-cmp-title">
+  <div class="card-head">
+    <div>
+      <h2 id="inputs-cmp-title" class="mb-0">Inputs side by side</h2>
+      <p class="card-sub">Changed values are highlighted.</p>
+    </div>
+  </div>
+  <div class="table-wrap" style="border:0;border-radius:0;border-top:1px solid var(--line-soft)">
+    <table class="data">
+      <thead><tr><th>Measurement</th><th>Older (#{{ left.id }})</th><th>Newer (#{{ right.id }})</th><th>Changed?</th></tr></thead>
+      <tbody>
+        {% for row in comparison.input_rows %}
+        {% set changed = row.left != row.right %}
+        <tr class="{{ 'diff-changed' if changed }}">
+          <td class="strong">{{ row.label }}</td>
+          <td>{{ row.left }}</td>
+          <td>{{ row.right }}</td>
+          <td>{% if changed %}<span class="pill pill-moderate">Changed</span>{% else %}<span class="pill pill-neutral">Same</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if comparison.contribution_rows %}
+<section class="card card-flush mb-2" aria-labelledby="shap-cmp-title">
+  <div class="card-head">
+    <div>
+      <h2 id="shap-cmp-title" class="mb-0">What changed in the explanation (SHAP)</h2>
+      <p class="card-sub">Contribution of each feature in percentage points of estimated probability. “Change” is newer minus older; rows are sorted by the size of that change.</p>
+    </div>
+  </div>
+  <div class="table-wrap" style="border:0;border-radius:0;border-top:1px solid var(--line-soft)">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th class="num">Older value</th>
+          <th class="num">Older contribution</th>
+          <th class="num">Newer value</th>
+          <th class="num">Newer contribution</th>
+          <th class="num">Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in comparison.contribution_rows %}
+        <tr>
+          <td class="strong">{{ c.label }}</td>
+          <td class="num">{{ c.left_value }}</td>
+          <td class="num">{% if c.left_shap is not none %}{{ '%+.1f'|format(c.left_shap * 100) }} pp{% else %}—{% endif %}</td>
+          <td class="num">{{ c.right_value }}</td>
+          <td class="num">{% if c.right_shap is not none %}{{ '%+.1f'|format(c.right_shap * 100) }} pp{% else %}—{% endif %}</td>
+          <td class="num">
+            {% if c.delta_pp is not none %}
+              <span class="{{ 'delta-up' if c.delta_pp > 0.05 else ('delta-down' if c.delta_pp < -0.05 else 'delta-flat') }}">{{ '%+.1f'|format(c.delta_pp) }} pp</span>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="table-note" style="padding:0 1.35rem 1.1rem">SHAP values explain how the model used each input relative to a typical reference profile. They describe model behaviour, not causation.</p>
+</section>
+{% elif not same_model and left.explanation and right.explanation %}
+<p class="table-note mb-2">SHAP contributions are not compared across different models because the explanation methods and reference profiles differ.</p>
+{% endif %}
+
+{% if comparison.pregnancy_rows %}
+<section class="card card-flush mb-2" aria-labelledby="preg-cmp-title">
+  <div class="card-head">
+    <div>
+      <h2 id="preg-cmp-title" class="mb-0">Pregnancy risk factors side by side</h2>
+      <p class="card-sub">Risk-factor awareness only — having a risk factor is not a diagnosis of gestational diabetes.</p>
+    </div>
+  </div>
+  <div class="table-wrap" style="border:0;border-radius:0;border-top:1px solid var(--line-soft)">
+    <table class="data">
+      <thead><tr><th>Factor</th><th>Older (#{{ left.id }})</th><th>Newer (#{{ right.id }})</th></tr></thead>
+      <tbody>
+        {% for row in comparison.pregnancy_rows %}
+        <tr class="{{ 'diff-changed' if row.left != row.right }}">
+          <td class="strong">{{ row.label }}</td>
+          <td>{{ row.left }}</td>
+          <td>{{ row.right }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<div class="disclaimer-box">
+  <strong>Remember:</strong> comparison shows how model estimates and guidance changed between two saved assessments. It cannot tell you whether your real risk went up or down, predict treatment effects, or replace clinical tests. Both records remain stored only in this browser's local history and can be deleted from the History page.
+</div>
+{% endblock %}

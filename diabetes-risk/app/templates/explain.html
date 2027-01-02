@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Explainable AI — {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="eyebrow">Explainable AI</span>
+  <h1>How the models reach their estimates</h1>
+  <p>Every model in this project is explained with SHAP (SHapley Additive exPlanations). The same method powers the individual explanation on each result page and the global importance summaries below. SHAP explains the model — it does not prove causation.</p>
+</div>
+
+<div class="grid grid-3 mb-2">
+  <div class="card">
+    <h3>1. What SHAP measures</h3>
+    <p class="small muted mb-0">For one prediction, SHAP asks how the model's probability changes as each input is added or removed relative to a typical reference profile. A positive value means the input pushed this estimate up; a negative value means it pushed it down. Contributions sum to the estimate minus the baseline.</p>
+  </div>
+  <div class="card">
+    <h3>2. How it is computed here</h3>
+    <p class="small muted mb-0">We use SHAP's permutation explainer on the model's probability output (<span class="mono">predict_proba</span>) against a single reference profile — the median of the training features. It is model-agnostic, so the same method works for linear models, SVM, boosting models, EBM, the calibrated wrapper and the soft-voting ensemble. For the global charts it is applied to a reproducible sample of held-out test rows.</p>
+  </div>
+  <div class="card">
+    <h3>3. Fallback and limits</h3>
+    <p class="small muted mb-0">If SHAP cannot be constructed or fails at run time, the app falls back to a one-at-a-time occlusion explanation (replace one feature with its reference value and measure the probability change) and labels the method accordingly. SHAP values depend on the model, the data and the chosen reference profile — a different model or population can rely on different features.</p>
+  </div>
+</div>
+
+{% if not cards %}
+<div class="alert alert-warn">
+  <div><strong>No explanation artefacts found.</strong> Run <span class="mono">python train.py</span> to train the models and generate global SHAP explanations.</div>
+</div>
+{% endif %}
+
+{% for c in cards %}
+<section class="mb-3" aria-labelledby="card-{{ c.key }}-title">
+  <div class="row row-between mb-2">
+    <div>
+      <h2 id="card-{{ c.key }}-title" class="mb-0">{{ c.display_name }}</h2>
+      <p class="muted mb-0">Selected model: <strong>{{ c.model_name }}</strong> · Global method: {{ c.method or 'SHAP' }} · Sample: {{ c.sample_size }} test rows · Baseline probability: {{ (c.base_probability * 100)|num(1) }}%</p>
+    </div>
+    <span class="pill pill-primary">Test ROC-AUC {{ c.test_auc|num(3) }}</span>
+  </div>
+
+  <div class="grid grid-sidebar">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="mb-0">Global feature importance (mean |SHAP|)</h3>
+          <p class="card-sub">Average absolute contribution to the estimated probability on the sampled test rows, in probability percentage points. Shares sum to 100%.</p>
+        </div>
+      </div>
+      {% set max_imp = c.global_importance[0].mean_abs_shap if c.global_importance else 1 %}
+      <div class="imp-list">
+        {% for item in c.global_importance %}
+        <div class="imp-row">
+          <div class="contrib-name">{{ c.feature_labels.get(item.feature, item.feature) }}
+            <small>{{ 'Raises' if item.direction == 'increases' else ('Lowers' if item.direction == 'decreases' else 'Mixed') }} the estimate on average</small>
+          </div>
+          <div class="imp-track" aria-hidden="true">
+            <div class="imp-bar" style="width: {{ ((item.mean_abs_shap / max_imp) * 100)|round(1) if max_imp else 0 }}%"></div>
+          </div>
+          <div class="imp-val">{{ (item.mean_abs_shap * 100)|num(2) }} pp</div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="table-note">
+        Share of total importance:
+        {% for item in c.global_importance %}{{ c.feature_labels.get(item.feature, item.feature) }} {{ (item.share * 100)|round(1) }}%{% if not loop.last %} · {% endif %}{% endfor %}.
+        Mean |SHAP| is the average magnitude of each feature's contribution; the direction column shows the sign of the mean signed SHAP value.
+      </p>
+    </div>
+
+    <div class="stack">
+      {% if c.shap_figure %}
+      <figure class="figure card" style="padding:1rem">
+        <img src="{{ url_for('static', filename=c.shap_figure) }}" alt="SHAP summary plot for {{ c.display_name }}: feature contributions to estimated probability across {{ c.sample_size }} test rows" loading="lazy">
+        <figcaption>SHAP summary plot: each dot is one feature value for one sampled test row. Position shows the contribution to the estimated probability; colour shows whether that feature value was low (blue) or high (red) within the sample.</figcaption>
+      </figure>
+      {% endif %}
+      <div class="card">
+        <h3>Reference profile (training medians)</h3>
+        <p class="small muted">The baseline profile that SHAP compares each prediction against.</p>
+        <dl class="kv kv-sm">
+          {% for feat, val in c.reference_profile.items() %}
+          <dt>{{ c.feature_labels.get(feat, feat) }}</dt>
+          <dd>{{ val|num(2) }}</dd>
+          {% endfor %}
+        </dl>
+        <p class="small muted mb-0 mt-1">The model's estimated probability for this profile alone is {{ (c.base_probability * 100)|num(1) }}%.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endfor %}
+
+<section class="disclaimer-box">
+  <h3 style="font-size:.98rem" class="mb-1">Important: explanation is not causation</h3>
+  <ul style="margin-bottom:0">
+    {% for note in notes %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
